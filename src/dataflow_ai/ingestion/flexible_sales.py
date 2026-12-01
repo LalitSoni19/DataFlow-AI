@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 
-SUPPORTED_SALES_EXTENSIONS = {".csv", ".tsv", ".json", ".jsonl", ".xlsx"}
+SUPPORTED_SALES_EXTENSIONS = {".csv", ".tsv", ".json", ".jsonl", ".xlsx", ".parquet"}
 _IDENTIFIER_PATTERN = re.compile(r"[^a-z0-9]+")
 
 SEMANTIC_ALIASES: dict[str, tuple[str, ...]] = {
@@ -190,6 +190,15 @@ def load_flexible_sales_files(paths: Iterable[Path]) -> FlexibleSalesImport:
 
 def _read_source_rows(path: Path) -> list[Any]:
     suffix = path.suffix.lower()
+    if suffix == ".parquet":
+        from pyarrow.parquet import ParquetFile
+
+        with ParquetFile(path) as parquet:
+            metadata = parquet.metadata
+            if (metadata.num_rows > 250_000 or metadata.num_columns > 256 or
+                sum(metadata.row_group(i).total_byte_size for i in range(metadata.num_row_groups)) > 50 * 1024 * 1024):
+                raise SalesImportError("Parquet exceeds the supported import size.")
+            return [row for batch in parquet.iter_batches(batch_size=4096) for row in batch.to_pylist()]
     if suffix in {".csv", ".tsv"}:
         return _read_delimited(path, delimiter="\t" if suffix == ".tsv" else None)
     if suffix in {".json", ".jsonl"}:

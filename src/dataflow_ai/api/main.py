@@ -14,6 +14,7 @@ from dataflow_ai.api.routes.analytics import router as analytics_router
 from dataflow_ai.api.routes.auth import router as auth_router
 from dataflow_ai.api.routes.payments import router as payments_router
 from dataflow_ai.api.routes.privacy import router as privacy_router
+from dataflow_ai.api.routes.studio import router as studio_router
 from dataflow_ai.settings import Settings
 from dataflow_ai.utils import sanitize_secret_string
 
@@ -144,6 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 </html>"""
 
     app.include_router(analytics_router)
+    app.include_router(studio_router)
     app.include_router(ai_router)
     app.include_router(privacy_router)
     if not (settings.is_production or settings.auth_required):

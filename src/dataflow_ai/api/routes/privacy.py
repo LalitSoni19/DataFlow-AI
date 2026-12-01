@@ -14,6 +14,11 @@ def _repository(request: Request) -> WarehouseRepository:
     return WarehouseRepository(getattr(request.state, "workspace_settings", request.app.state.settings))
 
 
+@router.get("/capabilities")
+def privacy_capabilities(user: UserSession = Depends(get_current_user)) -> dict[str, bool]:
+    return {"manage_customers": user.role in {"admin", "dpo"}}
+
+
 @router.get("/customers/{customer_id}/status")
 def customer_privacy_status(
     request: Request,

@@ -12,6 +12,7 @@ from dataflow_ai.api.rate_limiter import rate_limit_dependency
 from dataflow_ai.api.routes.auth import UserSession, get_current_user
 from dataflow_ai.api.schemas import AskRequest, AskResponse
 from dataflow_ai.utils import sanitize_secret_string
+from dataflow_ai.visibility import DisplayPolicy
 
 LOGGER = logging.getLogger("dataflow_ai.api.ai")
 router = APIRouter(prefix="/api", tags=["ai"])
@@ -28,6 +29,7 @@ def ask(
     settings = getattr(request.state, "workspace_settings", request.app.state.settings)
     assistant = AnalyticsAssistant(settings, WarehouseRepository(settings, request.query_params.get("currency")))
     try:
+        assistant.executor.display_policy = DisplayPolicy(assistant.repository)
         return assistant.ask(payload.question).to_dict()
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

@@ -7,7 +7,7 @@ import json
 import socket
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 from dataflow_ai.ingestion.raw_store import RawDataLake, count_json_records
 from dataflow_ai.models import IngestionReceipt
@@ -52,11 +52,17 @@ def validate_safe_api_url(url: str) -> None:
         pass
 
 
+class _RejectRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 class ApiIngestor:
-    def __init__(self, lake: RawDataLake, timeout_seconds: int = 20, max_bytes: int = 10_000_000) -> None:
+    def __init__(self, lake: RawDataLake, timeout_seconds: int = 20, max_bytes: int = 10_000_000, *, follow_redirects: bool = True) -> None:
         self.lake = lake
         self.timeout_seconds = timeout_seconds
         self.max_bytes = max_bytes
+        self.follow_redirects = follow_redirects
 
     def ingest(
         self,
@@ -80,7 +86,8 @@ class ApiIngestor:
 
         request = Request(url, headers=headers)
         try:
-            with urlopen(request, timeout=self.timeout_seconds) as response:
+            open_request = urlopen if self.follow_redirects else build_opener(_RejectRedirect()).open
+            with open_request(request, timeout=self.timeout_seconds) as response:
                 content_type = response.headers.get_content_type()
                 if content_type not in {"application/json", "text/json"}:
                     raise ValueError(f"Expected JSON from API, received {content_type!r}.")

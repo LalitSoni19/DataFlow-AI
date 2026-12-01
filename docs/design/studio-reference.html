@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DataFlow AI — Lakehouse Analytics Platform</title>
+
+  <!-- Google Fonts: Newsreader (Claude-style Editorial Serif), Inter (UI Sans), JetBrains Mono (Data & SQL) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            pitch: '#000000',
+            obsidian: '#070709',
+            card: '#0B0B0E',
+            elevated: '#111116',
+            terracotta: '#D97757',
+            sapphire: '#2563EB',
+            cyanGlow: '#38BDF8',
+            emeraldRich: '#10B981',
+            amethyst: '#8B5CF6',
+            liquidGold: '#F59E0B',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-pitch: #000000;
+      --bg-obsidian: #070709;
+      --bg-card: #0B0B0E;
+      --border-glass: rgba(255, 255, 255, 0.08);
+      --border-top-catch: rgba(255, 255, 255, 0.14);
+      --terracotta: #D97757;
+      --sapphire: #2563EB;
+      --cyan: #38BDF8;
+      --emerald: #10B981;
+      --amethyst: #8B5CF6;
+      --gold: #F59E0B;
+      --ease-luxury: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      background-color: var(--bg-pitch);
+      color: #FAFAFA;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* Pitch-Black Obsidian Bento Card with Specular Top Edge & Cursor Spotlight */
+    .obsidian-card {
+      position: relative;
+      background: linear-gradient(180deg, rgba(16, 16, 21, 0.92) 0%, rgba(10, 10, 13, 0.96) 100%);
+      border: 1px solid var(--border-glass);
+      box-shadow:
+        inset 0 1px 0 var(--border-top-catch),
+        0 12px 32px -12px rgba(0, 0, 0, 0.85);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform 0.45s var(--ease-luxury), border-color 0.35s ease, box-shadow 0.45s var(--ease-luxury);
+    }
+
+    .obsidian-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        420px circle at var(--mouse-x, 50%) var(--mouse-y, -20%),
+        rgba(255, 255, 255, 0.065),
+        transparent 60%
+      );
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .obsidian-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: translateY(-2px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 20px 44px -14px rgba(0, 0, 0, 0.95);
+    }
+
+    .obsidian-card:hover::before {
+      opacity: 1;
+    }
+
+    .obsidian-card > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Glossy Luminous White Button with Diagonal Light-Sheen Sweep */
+    .btn-glossy {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background: linear-gradient(180deg, #FFFFFF 0%, #E8EBF0 100%);
+      color: #050505;
+      font-weight: 600;
+      border-radius: 9999px;
+      box-shadow:
+        inset 0 1px 1px #FFFFFF,
+        0 0 24px rgba(255, 255, 255, 0.16),
+        0 4px 12px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+      transition: transform 0.25s var(--ease-luxury), box-shadow 0.3s ease;
+      cursor: pointer;
+    }
+
+    .btn-glossy::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -75%;
+      width: 50%;
+      height: 200%;
+      background: linear-gradient(
+        105deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.85) 50%,
+        transparent 80%
+      );
+      transform: skewX(-20deg);
+      transition: left 0.65s var(--ease-luxury);
+      pointer-events: none;
+    }
+
+    .btn-glossy:hover {
+      transform: translateY(-1px) scale(1.015);
+      box-shadow:
+        inset 0 1px 1px #FFFFFF,
+        0 0 32px rgba(255, 255, 255, 0.28),
+        0 8px 20px rgba(0, 0, 0, 0.75);
+    }
+
+    .btn-glossy:hover::after {
+      left: 135%;
+    }
+
+    .btn-glossy:active {
+      transform: scale(0.98);
+    }
+
+    /* Glossy Segmented Pill Active */
+    .pill-glossy-active {
+      background: linear-gradient(180deg, #FFFFFF 0%, #E8EBF0 100%);
+      color: #050505;
+      box-shadow: inset 0 1px 1px #FFFFFF, 0 2px 12px rgba(255, 255, 255, 0.18);
+    }
+
+    /* Secondary Obsidian Button */
+    .btn-obsidian {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #E4E4E7;
+      border-radius: 9999px;
+      transition: all 0.25s var(--ease-luxury);
+      cursor: pointer;
+    }
+    .btn-obsidian:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+
+    /* Sidebar Navigation Active State */
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.625rem 0.875rem;
+      border-radius: 10px;
+      color: #8E8E98;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: all 0.25s var(--ease-luxury);
+      cursor: pointer;
+    }
+    .nav-item:hover {
+      color: #FAFAFA;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .nav-item.active {
+      color: #FFFFFF;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    .nav-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 20%;
+      bottom: 20%;
+      width: 3px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #D4D4D8 100%);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.7);
+    }
+
+    /* Scroll Reveal Animations */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      filter: blur(4px);
+      transition:
+        opacity 0.75s var(--ease-luxury),
+        transform 0.75s var(--ease-luxury),
+        filter 0.75s var(--ease-luxury);
+      will-change: opacity, transform, filter;
+    }
+    .reveal.in-view {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    /* View Transition */
+    .view-section {
+      display: none;
+      animation: viewFadeIn 0.5s var(--ease-luxury) forwards;
+    }
+    .view-section.active {
+      display: block;
+    }
+    @keyframes viewFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* SVG Line Draw Animation */
+    .sparkline-path {
+      stroke-dasharray: 400;
+      stroke-dashoffset: 400;
+      animation: drawStroke 1.4s var(--ease-luxury) forwards;
+    }
+    .chart-main-line {
+      stroke-dasharray: 1600;
+      stroke-dashoffset: 1600;
+      animation: drawStroke 1.6s var(--ease-luxury) forwards;
+    }
+    @keyframes drawStroke {
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    /* Breathing Pulse */
+    @keyframes breatheEmerald {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+      }
+    }
+    .pulse-emerald {
+      animation: breatheEmerald 2.4s infinite ease-in-out;
+    }
+
+    /* Medallion Data Particle Flow */
+    @keyframes particleFlow {
+      0% {
+        stroke-dashoffset: 120;
+      }
+      100% {
+        stroke-dashoffset: 0;
+      }
+    }
+    .conduit-particles {
+      stroke-dasharray: 6 18;
+      animation: particleFlow 2.2s linear infinite;
+    }
+    .conduit-fast .conduit-particles {
+      animation-duration: 0.55s;
+    }
+
+    /* Ingestion Modal Specular Ring Burst */
+    @keyframes specularBurst {
+      0% {
+        transform: scale(0.5);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scale(2.4);
+        opacity: 0;
+      }
+    }
+    .burst-ring {
+      animation: specularBurst 0.95s var(--ease-luxury) forwards;
+    }
+
+    /* Newly Injected Row Highlight */
+    @keyframes newRowGlow {
+      0% {
+        background-color: rgba(217, 119, 87, 0.22);
+      }
+      100% {
+        background-color: transparent;
+      }
+    }
+    .row-highlight-new {
+      animation: newRowGlow 2.8s ease-out forwards;
+    }
+
+    /* Hairline Scroll Progress Bar */
+    #scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 0%;
+      background: linear-gradient(90deg, #D97757 0%, #FFFFFF 50%, #38BDF8 100%);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+      z-index: 60;
+      transition: width 0.1s linear;
+    }
+
+    /* Donut Slice Hover */
+    .donut-slice {
+      transition: transform 0.35s var(--ease-luxury), filter 0.3s ease;
+      transform-origin: center;
+      cursor: pointer;
+    }
+    .donut-slice:hover,
+    .donut-slice.highlighted {
+      filter: brightness(1.22) drop-shadow(0 0 10px rgba(255, 255, 255, 0.25));
+    }
+
+    /* SQL Syntax Colors */
+    .sql-kw { color: #D97757; font-weight: 500; }
+    .sql-fn { color: #38BDF8; }
+    .sql-str { color: #10B981; }
+    .sql-num { color: #F59E0B; }
+    .sql-tbl { color: #C4B5FD; }
+  </style>
+</head>
+<body class="bg-pitch text-zinc-100 min-h-screen selection:bg-white/20 selection:text-white">
+
+  <!-- Hairline Scroll Progress Bar -->
+  <div id="scroll-progress"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobile-backdrop" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-40 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Persistent Left Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-obsidian border-r border-white/[0.08] flex flex-col justify-between transition-transform duration-300 -translate-x-full lg:translate-x-0 shrink-0">
+      <div class="p-5">
+        <!-- Brand Mark -->
+        <div class="flex items-center justify-between mb-8">
+          <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('overview')">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-b from-white/15 to-white/[0.03] border border-white/15 flex items-center justify-center shadow-[0_0_24px_rgba(217,119,87,0.22)]">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2.5L20 7.2V16.8L12 21.5L4 16.8V7.2L12 2.5Z" stroke="url(#brandGrad)" stroke-width="1.8" />
+                <path d="M12 7.5L16 9.8V14.2L12 16.5L8 14.2V9.8L12 7.5Z" fill="#FFFFFF" />
+                <defs>
+                  <linearGradient id="brandGrad" x1="4" y1="2.5" x2="20" y2="21.5" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#FFFFFF" />
+                    <stop offset="0.5" stop-color="#D97757" />
+                    <stop offset="1" stop-color="#38BDF8" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <div>
+              <div class="font-serif text-[19px] font-medium tracking-tight text-white leading-none">DataFlow AI</div>
+              <div class="text-[11px] text-zinc-500 mt-1 tracking-wide">Lakehouse Analytics</div>
+            </div>
+          </div>
+          <button class="lg:hidden text-zinc-400 hover:text-white p-1" onclick="toggleMobileSidebar(false)" aria-label="Close sidebar">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="space-y-1" aria-label="Main Navigation">
+          <div class="nav-item active" data-view="overview" onclick="switchView('overview')">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"/></svg>
+            <span>Overview</span>
+          </div>
+          <div class="nav-item" data-view="explorer" onclick="switchView('explorer')">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+            <span>Data Explorer</span>
+          </div>
+          <div class="nav-item" data-view="analyst" onclick="switchView('analyst')">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+            <span>AI Analyst</span>
+            <span class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-terracotta/15 text-terracotta border border-terracotta/30">Pro</span>
+          </div>
+          <div class="nav-item" data-view="sql" onclick="switchView('sql')">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3m-4-9l-2 12"/></svg>
+            <span>SQL Workspace</span>
+          </div>
+          <div class="nav-item" data-view="pipelines" onclick="switchView('pipelines')">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><circle cx="12" cy="6" r="2.5"/><path stroke-linecap="round" d="M10.8 8.2L7.2 15.8m6-7.6l3.6 7.6"/></svg>
+            <span>Pipelines</span>
+          </div>
+          <div class="nav-item" data-view="quality" onclick="switchView('quality')">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <span>Data Quality</span>
+          </div>
+          <div class="nav-item" data-view="settings" onclick="switchView('settings')">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Settings</span>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Bottom Environment Pill -->
+      <div class="p-4 border-t border-white/[0.06]">
+        <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.08] flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-black border border-white/10 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.38 3.13 2.5 7 2.5s7-1.12 7-2.5V6M5 12v6c0 1.38 3.13 2.5 7 2.5s7-1.12 7-2.5v-6"/></svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-medium text-white truncate">Retail Analytics</div>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span class="w-2 h-2 rounded-full bg-emeraldRich pulse-emerald shrink-0"></span>
+              <span class="text-[11px] text-zinc-400 truncate">Prod · S3 + Delta</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Sticky Top Bar -->
+      <header class="sticky top-0 z-30 bg-black/75 backdrop-blur-xl border-b border-white/[0.07] px-4 sm:px-8 py-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <button class="lg:hidden p-2 rounded-lg bg-white/[0.05] border border-white/10 text-zinc-300 hover:text-white" onclick="toggleMobileSidebar(true)" aria-label="Open sidebar">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <div class="min-w-0">
+              <h1 id="page-title" class="font-serif text-2xl sm:text-[28px] font-medium tracking-tight text-white leading-tight truncate">Overview</h1>
+              <p id="page-subtitle" class="text-xs sm:text-[13px] text-zinc-400 truncate mt-0.5">Unified view of your data, pipelines, and business performance</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <!-- Timeframe Selector -->
+            <div class="hidden sm:flex items-center bg-white/[0.04] border border-white/[0.09] rounded-full px-3.5 py-1.5 text-xs text-zinc-300">
+              <svg class="w-3.5 h-3.5 mr-2 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              <select id="timeframe-select" class="bg-transparent text-zinc-200 focus:outline-none cursor-pointer pr-1" onchange="showToast('Timeframe updated to ' + this.value)">
+                <option value="Last 30 Days" class="bg-obsidian">Last 30 Days</option>
+                <option value="Last 24 Hours" class="bg-obsidian">Last 24 Hours</option>
+                <option value="Quarter to Date" class="bg-obsidian">Quarter to Date</option>
+              </select>
+            </div>
+
+            <!-- Glossy White "+ Import Data" CTA -->
+            <button onclick="openImportModal()" class="btn-glossy px-4 py-2 text-xs sm:text-[13px]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span>Import Data</span>
+            </button>
+
+            <!-- Notification Bell -->
+            <button onclick="showToast('All 4 lakehouse pipelines healthy · 0 alerts')" class="relative p-2 rounded-full bg-white/[0.04] border border-white/[0.09] text-zinc-300 hover:text-white hover:border-white/20 transition" aria-label="Notifications">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+              <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-terracotta shadow-[0_0_8px_#D97757]"></span>
+            </button>
+
+            <!-- User Avatar -->
+            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-white/25 to-white/5 border border-white/20 flex items-center justify-center text-xs font-semibold text-white">
+              D
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Scrollable Viewport -->
+      <main class="flex-1 px-4 sm:px-8 py-6 sm:py-8">
+        <div class="max-w-7xl mx-auto">
+
+          <!-- ========================================================= -->
+          <!-- VIEW 1: OVERVIEW                                          -->
+          <!-- ========================================================= -->
+          <section id="view-overview" class="view-section active space-y-6">
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <!-- KPI 1: Total Revenue -->
+              <div class="obsidian-card p-5 reveal" style="transition-delay: 0ms;">
+                <div class="flex items-center justify-between text-xs text-zinc-400">
+                  <span class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-cyanGlow shadow-[0_0_10px_#38BDF8]"></span>
+                    Total Revenue
+                  </span>
+                  <span class="font-mono text-[11px] text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/25 px-2 py-0.5 rounded-full">+12.6%</span>
+                </div>
+                <div class="mt-4 flex items-end justify-between gap-2">
+                  <div>
+                    <div id="kpi-revenue" class="font-mono text-3xl font-semibold text-white tabular-nums tracking-tight">₹0.0M</div>
+                    <div class="text-[11px] text-zinc-500 mt-1">vs. prior 30 days</div>
+                  </div>
+                  <svg class="w-20 h-10 overflow-visible" viewBox="0 0 80 40">
+                    <defs>
+                      <linearGradient id="sparkBlue" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#2563EB"/>
+                        <stop offset="100%" stop-color="#38BDF8"/>
+                      </linearGradient>
+                    </defs>
+                    <path class="sparkline-path" d="M2 32 C14 30, 18 22, 28 24 C38 26, 46 14, 58 15 C68 16, 72 6, 78 4" fill="none" stroke="url(#sparkBlue)" stroke-width="2.2" stroke-linecap="round" style="filter: drop-shadow(0 0 6px rgba(56,189,248,0.65));"/>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- KPI 2: Orders -->
+              <div class="obsidian-card p-5 reveal" style="transition-delay: 70ms;">
+                <div class="flex items-center justify-between text-xs text-zinc-400">
+                  <span class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amethyst shadow-[0_0_10px_#8B5CF6]"></span>
+                    Orders
+                  </span>
+                  <span class="font-mono text-[11px] text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/25 px-2 py-0.5 rounded-full">+8.9%</span>
+                </div>
+                <div class="mt-4 flex items-end justify-between gap-2">
+                  <div>
+                    <div id="kpi-orders" class="font-mono text-3xl font-semibold text-white tabular-nums tracking-tight">0</div>
+                    <div class="text-[11px] text-zinc-500 mt-1">vs. prior 30 days</div>
+                  </div>
+                  <svg class="w-20 h-10 overflow-visible" viewBox="0 0 80 40">
+                    <path class="sparkline-path" d="M2 30 C16 28, 22 25, 34 20 C46 15, 54 19, 64 11 C70 6, 74 8, 78 5" fill="none" stroke="#8B5CF6" stroke-width="2.2" stroke-linecap="round" style="filter: drop-shadow(0 0 6px rgba(139,92,246,0.65));"/>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- KPI 3: Active Customers -->
+              <div class="obsidian-card p-5 reveal" style="transition-delay: 140ms;">
+                <div class="flex items-center justify-between text-xs text-zinc-400">
+                  <span class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-terracotta shadow-[0_0_10px_#D97757]"></span>
+                    Active Customers
+                  </span>
+                  <span class="font-mono text-[11px] text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/25 px-2 py-0.5 rounded-full">+11.4%</span>
+                </div>
+                <div class="mt-4 flex items-end justify-between gap-2">
+                  <div>
+                    <div id="kpi-customers" class="font-mono text-3xl font-semibold text-white tabular-nums tracking-tight">0</div>
+                    <div class="text-[11px] text-zinc-500 mt-1">vs. prior 30 days</div>
+                  </div>
+                  <svg class="w-20 h-10 overflow-visible" viewBox="0 0 80 40">
+                    <defs>
+                      <linearGradient id="sparkTerra" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#D97757"/>
+                        <stop offset="100%" stop-color="#F59E0B"/>
+                      </linearGradient>
+                    </defs>
+                    <path class="sparkline-path" d="M2 34 C12 31, 20 26, 32 23 C44 20, 52 12, 64 12 C72 12, 75 7, 78 6" fill="none" stroke="url(#sparkTerra)" stroke-width="2.2" stroke-linecap="round" style="filter: drop-shadow(0 0 6px rgba(217,119,87,0.65));"/>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- KPI 4: Pipeline Health -->
+              <div class="obsidian-card p-5 reveal" style="transition-delay: 210ms;">
+                <div class="flex items-center justify-between text-xs text-zinc-400">
+                  <span class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emeraldRich pulse-emerald"></span>
+                    Pipeline Health
+                  </span>
+                  <span class="font-mono text-[11px] text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/25 px-2 py-0.5 rounded-full">On track</span>
+                </div>
+                <div class="mt-4 flex items-end justify-between gap-2">
+                  <div>
+                    <div id="kpi-health" class="font-mono text-3xl font-semibold text-white tabular-nums tracking-tight">0.0%</div>
+                    <div class="text-[11px] text-zinc-500 mt-1">SLA 99.5% target</div>
+                  </div>
+                  <svg class="w-20 h-10 overflow-visible" viewBox="0 0 80 40">
+                    <path class="sparkline-path" d="M2 14 C14 14, 24 12, 36 13 C48 14, 58 10, 78 10" fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" style="filter: drop-shadow(0 0 6px rgba(16,185,129,0.7));"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- Middle Row: Revenue Trend + Orders by Category -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <!-- Revenue Trend Card -->
+              <div class="obsidian-card p-6 lg:col-span-8 reveal">
+                <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+                  <div>
+                    <h2 class="font-serif text-xl font-medium text-white">Revenue Trend</h2>
+                    <div class="flex items-center gap-2.5 mt-1">
+                      <span id="trend-total-label" class="font-mono text-sm text-zinc-200 tabular-nums">₹24,800,000 total revenue</span>
+                      <span class="font-mono text-xs text-emeraldRich">▲ +12.6%</span>
+                      <span class="text-xs text-zinc-500 hidden sm:inline">vs. prior 30 days</span>
+                    </div>
+                  </div>
+                  <!-- Glossy Sliding Segmented Toggle -->
+                  <div class="inline-flex p-1 rounded-full bg-black border border-white/[0.09]">
+                    <button id="toggle-revenue" onclick="switchTrendMetric('revenue')" class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-300 pill-glossy-active">Revenue</button>
+                    <button id="toggle-orders" onclick="switchTrendMetric('orders')" class="px-4 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white transition-all duration-300">Orders</button>
+                  </div>
+                </div>
+
+                <!-- Interactive SVG Area Chart -->
+                <div class="relative h-64 w-full select-none" id="trend-chart-container">
+                  <svg id="trend-svg" class="w-full h-full overflow-visible" viewBox="0 0 700 240" preserveAspectRatio="none"></svg>
+                  <!-- Floating Obsidian Tooltip -->
+                  <div id="trend-tooltip" class="pointer-events-none absolute top-0 left-0 opacity-0 transition-opacity duration-150 bg-obsidian/95 backdrop-blur-md border border-white/15 rounded-xl px-3.5 py-2.5 shadow-2xl z-20">
+                    <div id="tt-date" class="text-[11px] text-zinc-400 font-mono"></div>
+                    <div id="tt-val" class="text-sm font-mono font-semibold text-white mt-0.5 tabular-nums"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Orders by Category Donut Card -->
+              <div class="obsidian-card p-6 lg:col-span-4 reveal" style="transition-delay: 100ms;">
+                <h2 class="font-serif text-xl font-medium text-white mb-5">Orders by Category</h2>
+                <div class="flex flex-col sm:flex-row lg:flex-col items-center gap-6">
+                  <div class="relative w-44 h-44 shrink-0">
+                    <svg id="donut-svg" viewBox="0 0 180 180" class="w-full h-full -rotate-90 overflow-visible"></svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+                      <div id="donut-center-val" class="font-mono text-2xl font-semibold text-white tabular-nums">10,482</div>
+                      <div id="donut-center-label" class="text-[11px] text-zinc-400 mt-0.5">Total Orders</div>
+                    </div>
+                  </div>
+                  <div id="donut-legend" class="w-full space-y-2 text-xs"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent Pipeline Executions Table -->
+            <div class="obsidian-card p-6 reveal">
+              <div class="flex items-center justify-between mb-5">
+                <div>
+                  <h2 class="font-serif text-xl font-medium text-white">Recent Pipeline Executions</h2>
+                  <p class="text-xs text-zinc-500 mt-0.5">Live lakehouse ingestion, dbt models, and gold mart builds</p>
+                </div>
+                <button onclick="switchView('pipelines')" class="text-xs font-medium text-zinc-300 hover:text-white flex items-center gap-1 transition">
+                  <span>View All Pipelines</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-zinc-500">
+                      <th class="pb-3 font-medium">Pipeline</th>
+                      <th class="pb-3 font-medium">Type</th>
+                      <th class="pb-3 font-medium">Started At</th>
+                      <th class="pb-3 font-medium">Duration</th>
+                      <th class="pb-3 font-medium">Status</th>
+                      <th class="pb-3 font-medium text-right">Records Processed</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recent-pipelines-tbody" class="divide-y divide-white/[0.05] text-sm">
+                    <!-- Populated via JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Below-the-fold Scroll-Rewarding Telemetry & Schema Evolution Strip -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div class="obsidian-card p-6 reveal">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="font-serif text-lg font-medium text-white">Lakehouse Cluster Telemetry</h3>
+                  <span class="font-mono text-[11px] text-emeraldRich flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emeraldRich pulse-emerald"></span>
+                    ap-south-1 · Optimal
+                  </span>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                  <div class="p-3.5 rounded-xl bg-black/60 border border-white/[0.06]">
+                    <div class="text-[11px] text-zinc-500">Delta Cache Hit</div>
+                    <div class="font-mono text-xl font-semibold text-white mt-1 tabular-nums">96.4%</div>
+                    <div class="h-1 w-full bg-white/10 rounded-full mt-2.5 overflow-hidden">
+                      <div class="h-full bg-gradient-to-r from-sapphire to-cyanGlow w-[96%]"></div>
+                    </div>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-black/60 border border-white/[0.06]">
+                    <div class="text-[11px] text-zinc-500">P95 Query Latency</div>
+                    <div class="font-mono text-xl font-semibold text-white mt-1 tabular-nums">318ms</div>
+                    <div class="h-1 w-full bg-white/10 rounded-full mt-2.5 overflow-hidden">
+                      <div class="h-full bg-emeraldRich w-[28%]"></div>
+                    </div>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-black/60 border border-white/[0.06]">
+                    <div class="text-[11px] text-zinc-500">Active Workers</div>
+                    <div class="font-mono text-xl font-semibold text-white mt-1 tabular-nums">12 / 16</div>
+                    <div class="h-1 w-full bg-white/10 rounded-full mt-2.5 overflow-hidden">
+                      <div class="h-full bg-terracotta w-[75%]"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="obsidian-card p-6 reveal" style="transition-delay: 100ms;">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="font-serif text-lg font-medium text-white">Recent Schema Evolution</h3>
+                  <span class="font-mono text-[11px] text-zinc-500">Delta Log v412</span>
+                </div>
+                <div class="space-y-3 text-xs">
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <div class="flex items-center gap-2.5">
+                      <span class="px-1.5 py-0.5 rounded bg-emeraldRich/15 text-emeraldRich font-mono text-[10px]">ADD COL</span>
+                      <span class="font-mono text-zinc-200">gold.sales_orders.margin_pct</span>
+                    </div>
+                    <span class="text-zinc-500 font-mono">14m ago</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <div class="flex items-center gap-2.5">
+                      <span class="px-1.5 py-0.5 rounded bg-amethyst/15 text-amethyst font-mono text-[10px]">Z-ORDER</span>
+                      <span class="font-mono text-zinc-200">silver.customer_events (event_ts)</span>
+                    </div>
+                    <span class="text-zinc-500 font-mono">2h ago</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <div class="flex items-center gap-2.5">
+                      <span class="px-1.5 py-0.5 rounded bg-liquidGold/15 text-liquidGold font-mono text-[10px]">COMPACT</span>
+                      <span class="font-mono text-zinc-200">bronze.raw_orders_s3 (128 files)</span>
+                    </div>
+                    <span class="text-zinc-500 font-mono">5h ago</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- VIEW 2: AI ANALYST (Claude-Style Editorial Analytics)     -->
+          <!-- ========================================================= -->
+          <section id="view-analyst" class="view-section space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-terracotta shadow-[0_0_12px_#D97757]"></span>
+                <span class="text-xs font-mono text-zinc-400">Connected to <span class="text-zinc-200">gold.sales_orders</span> · Semantic Layer Active</span>
+              </div>
+              <button onclick="resetAnalystChat()" class="btn-glossy px-4 py-1.5 text-xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                <span>New Chat</span>
+              </button>
+            </div>
+
+            <!-- Conversation Thread -->
+            <div id="analyst-thread" class="space-y-6">
+              <!-- User Message -->
+              <div class="flex items-start gap-3.5">
+                <div class="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-xs font-semibold text-white shrink-0">D</div>
+                <div class="obsidian-card px-5 py-3.5 flex-1 flex items-center justify-between gap-4">
+                  <p class="font-serif text-lg text-white">Which categories drove revenue growth this month?</p>
+                  <span class="font-mono text-[11px] text-zinc-500 shrink-0">11:52 AM</span>
+                </div>
+              </div>
+
+              <!-- AI Response Card -->
+              <div class="flex items-start gap-3.5">
+                <div class="w-8 h-8 rounded-full bg-terracotta/20 border border-terracotta/40 flex items-center justify-center text-terracotta shrink-0 shadow-[0_0_16px_rgba(217,119,87,0.3)]">
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l2.1 6.2L20 10.3l-5.9 2.1L12 18.6l-2.1-6.2L4 10.3l5.9-2.1L12 2z"/></svg>
+                </div>
+
+                <div class="obsidian-card p-6 flex-1 space-y-5">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <p class="font-serif text-[17px] leading-relaxed text-zinc-200 max-w-2xl">
+                      I analyzed revenue by category for the current month and compared it against the prior period. <span class="italic text-white">Electronics</span> led overall expansion, followed by strong momentum in <span class="italic text-white">Fashion</span> and <span class="italic text-white">Home &amp; Living</span>.
+                    </p>
+                    <span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/25 px-3 py-1 rounded-full shrink-0">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                      Query executed successfully · 1.2s
+                    </span>
+                  </div>
+
+                  <!-- Split SQL & Visual Results -->
+                  <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                    <!-- Collapsible Generated SQL -->
+                    <div class="xl:col-span-6 rounded-xl bg-black border border-white/[0.08] overflow-hidden flex flex-col">
+                      <div class="px-4 py-2.5 border-b border-white/[0.07] flex items-center justify-between bg-white/[0.02]">
+                        <span class="text-xs font-medium text-zinc-300 flex items-center gap-2">
+                          <span class="w-2 h-2 rounded-full bg-terracotta"></span>
+                          Generated SQL
+                        </span>
+                        <button onclick="copySQL(this)" class="text-[11px] font-mono text-zinc-400 hover:text-white flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.1] transition">
+                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                          <span>Copy</span>
+                        </button>
+                      </div>
+                      <pre id="analyst-sql-code" class="p-4 text-[11.5px] leading-relaxed font-mono text-zinc-300 overflow-x-auto flex-1"><code><span class="sql-kw">WITH</span> monthly_revenue <span class="sql-kw">AS</span> (
+  <span class="sql-kw">SELECT</span>
+    category,
+    <span class="sql-fn">DATE_TRUNC</span>(<span class="sql-str">'month'</span>, order_date) <span class="sql-kw">AS</span> month,
+    <span class="sql-fn">SUM</span>(revenue) <span class="sql-kw">AS</span> revenue
+  <span class="sql-kw">FROM</span> <span class="sql-tbl">gold.sales_orders</span>
+  <span class="sql-kw">WHERE</span> order_date &gt;= <span class="sql-fn">DATE_TRUNC</span>(<span class="sql-str">'month'</span>, <span class="sql-fn">CURRENT_DATE</span>) - <span class="sql-kw">INTERVAL</span> <span class="sql-str">'1 month'</span>
+  <span class="sql-kw">GROUP BY</span> <span class="sql-num">1</span>, <span class="sql-num">2</span>
+), growth <span class="sql-kw">AS</span> (
+  <span class="sql-kw">SELECT</span>
+    category,
+    <span class="sql-fn">MAX</span>(<span class="sql-kw">CASE WHEN</span> month = <span class="sql-fn">DATE_TRUNC</span>(<span class="sql-str">'month'</span>, <span class="sql-fn">CURRENT_DATE</span>) <span class="sql-kw">THEN</span> revenue <span class="sql-kw">END</span>) <span class="sql-kw">AS</span> rev_this_mo,
+    <span class="sql-fn">MAX</span>(<span class="sql-kw">CASE WHEN</span> month = <span class="sql-fn">DATE_TRUNC</span>(<span class="sql-str">'month'</span>, <span class="sql-fn">CURRENT_DATE</span>) - <span class="sql-kw">INTERVAL</span> <span class="sql-str">'1 month'</span> <span class="sql-kw">THEN</span> revenue <span class="sql-kw">END</span>) <span class="sql-kw">AS</span> rev_prev_mo
+  <span class="sql-kw">FROM</span> monthly_revenue
+  <span class="sql-kw">GROUP BY</span> category
+)
+<span class="sql-kw">SELECT</span> category, rev_this_mo, rev_prev_mo,
+  <span class="sql-fn">ROUND</span>((rev_this_mo - rev_prev_mo) * <span class="sql-num">100.0</span> / <span class="sql-fn">NULLIF</span>(rev_prev_mo, <span class="sql-num">0</span>), <span class="sql-num">1</span>) <span class="sql-kw">AS</span> growth_pct
+<span class="sql-kw">FROM</span> growth
+<span class="sql-kw">ORDER BY</span> growth_pct <span class="sql-kw">DESC</span>;</code></pre>
+                    </div>
+
+                    <!-- Results & Chart Panel -->
+                    <div class="xl:col-span-6 rounded-xl bg-black border border-white/[0.08] p-4 flex flex-col justify-between space-y-4">
+                      <div>
+                        <div class="flex items-center justify-between mb-4">
+                          <span class="text-xs font-medium text-white">Revenue Growth by Category</span>
+                          <div class="inline-flex p-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px]">
+                            <button id="analyst-tab-both" onclick="setAnalystVisual('both')" class="px-2.5 py-0.5 rounded-full pill-glossy-active font-medium">Overview</button>
+                            <button id="analyst-tab-table" onclick="setAnalystVisual('table')" class="px-2.5 py-0.5 rounded-full text-zinc-400 hover:text-white">Table</button>
+                          </div>
+                        </div>
+
+                        <!-- Animated Jewel-Tone Vertical Bars -->
+                        <div id="analyst-bars" class="grid grid-cols-6 gap-2.5 items-end h-36 pt-4 px-1">
+                          <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <span class="font-mono text-[10px] text-cyanGlow">32.4%</span>
+                            <div class="w-full rounded-t-md bg-gradient-to-t from-sapphire to-cyanGlow shadow-[0_0_16px_rgba(56,189,248,0.35)] transition-all duration-700" style="height: 88%;"></div>
+                            <span class="text-[10px] text-zinc-400 truncate w-full text-center">Electronics</span>
+                          </div>
+                          <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <span class="font-mono text-[10px] text-blue-400">18.7%</span>
+                            <div class="w-full rounded-t-md bg-gradient-to-t from-blue-700 to-sapphire transition-all duration-700" style="height: 54%;"></div>
+                            <span class="text-[10px] text-zinc-400 truncate w-full text-center">Fashion</span>
+                          </div>
+                          <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <span class="font-mono text-[10px] text-amethyst">14.9%</span>
+                            <div class="w-full rounded-t-md bg-gradient-to-t from-purple-800 to-amethyst transition-all duration-700" style="height: 44%;"></div>
+                            <span class="text-[10px] text-zinc-400 truncate w-full text-center">Home</span>
+                          </div>
+                          <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <span class="font-mono text-[10px] text-terracotta">9.6%</span>
+                            <div class="w-full rounded-t-md bg-gradient-to-t from-orange-800 to-terracotta transition-all duration-700" style="height: 30%;"></div>
+                            <span class="text-[10px] text-zinc-400 truncate w-full text-center">Grocery</span>
+                          </div>
+                          <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <span class="font-mono text-[10px] text-liquidGold">6.8%</span>
+                            <div class="w-full rounded-t-md bg-gradient-to-t from-amber-700 to-liquidGold transition-all duration-700" style="height: 22%;"></div>
+                            <span class="text-[10px] text-zinc-400 truncate w-full text-center">Beauty</span>
+                          </div>
+                          <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <span class="font-mono text-[10px] text-zinc-400">3.1%</span>
+                            <div class="w-full rounded-t-md bg-zinc-600 transition-all duration-700" style="height: 12%;"></div>
+                            <span class="text-[10px] text-zinc-400 truncate w-full text-center">Others</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Comparison Table -->
+                      <div class="overflow-x-auto border-t border-white/[0.07] pt-3">
+                        <table class="w-full text-[11.5px] font-mono tabular-nums">
+                          <thead>
+                            <tr class="text-zinc-500 text-left">
+                              <th class="pb-1.5 font-sans font-medium">Category</th>
+                              <th class="pb-1.5 text-right font-sans font-medium">This Month</th>
+                              <th class="pb-1.5 text-right font-sans font-medium">Prev. Month</th>
+                              <th class="pb-1.5 text-right font-sans font-medium">Growth</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-white/[0.04] text-zinc-300">
+                            <tr><td class="py-1.5 font-sans text-white">Electronics</td><td class="text-right">₹8,420,000</td><td class="text-right text-zinc-500">₹6,359,000</td><td class="text-right text-emeraldRich">+32.4%</td></tr>
+                            <tr><td class="py-1.5 font-sans text-white">Fashion</td><td class="text-right">₹5,190,000</td><td class="text-right text-zinc-500">₹4,372,000</td><td class="text-right text-emeraldRich">+18.7%</td></tr>
+                            <tr><td class="py-1.5 font-sans text-white">Home &amp; Living</td><td class="text-right">₹3,670,000</td><td class="text-right text-zinc-500">₹3,193,000</td><td class="text-right text-emeraldRich">+14.9%</td></tr>
+                            <tr><td class="py-1.5 font-sans text-white">Grocery</td><td class="text-right">₹3,050,000</td><td class="text-right text-zinc-500">₹2,782,000</td><td class="text-right text-emeraldRich">+9.6%</td></tr>
+                            <tr><td class="py-1.5 font-sans text-white">Beauty</td><td class="text-right">₹1,680,000</td><td class="text-right text-zinc-500">₹1,573,000</td><td class="text-right text-emeraldRich">+6.8%</td></tr>
+                            <tr><td class="py-1.5 font-sans text-white">Others</td><td class="text-right">₹790,000</td><td class="text-right text-zinc-500">₹766,000</td><td class="text-right text-emeraldRich">+3.1%</td></tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Terracotta Key Takeaway Card -->
+                  <div class="rounded-xl bg-terracotta/[0.08] border border-terracotta/25 p-4 flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-terracotta/20 text-terracotta flex items-center justify-center shrink-0 mt-0.5">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    </span>
+                    <div class="text-sm">
+                      <span class="font-semibold text-terracotta">Key Takeaway:</span>
+                      <span class="text-zinc-200 ml-1">Electronics drove the highest revenue growth this month (+32.4%), accounting for 37% of net new revenue, followed by Fashion (+18.7%) and Home &amp; Living (+14.9%).</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Follow-up Chips + Prompt Bar -->
+            <div class="space-y-3 pt-2">
+              <div class="flex flex-wrap gap-2">
+                <button onclick="askAnalyst('Show as a time series')" class="btn-obsidian px-3.5 py-1.5 text-xs">Show as a time series</button>
+                <button onclick="askAnalyst('Break down by region')" class="btn-obsidian px-3.5 py-1.5 text-xs">Break down by region</button>
+                <button onclick="askAnalyst('What about order volume?')" class="btn-obsidian px-3.5 py-1.5 text-xs">What about order volume?</button>
+              </div>
+              <form onsubmit="handleAnalystSubmit(event)" class="obsidian-card p-2 flex items-center gap-2">
+                <input id="analyst-input" type="text" placeholder="Ask a follow-up question about your lakehouse data..." class="flex-1 bg-transparent px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none" />
+                <button type="submit" class="btn-glossy px-4 py-2 text-xs shrink-0">
+                  <span>Analyze</span>
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg>
+                </button>
+              </form>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- VIEW 3: PIPELINES (Pipeline Monitor & Medallion Flow)     -->
+          <!-- ========================================================= -->
+          <section id="view-pipelines" class="view-section space-y-6">
+            <!-- Sub-tabs & Trigger Action -->
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
+              <div class="flex items-center gap-6 text-sm">
+                <button class="text-white font-medium border-b-2 border-white pb-3 -mb-3.5">Pipelines</button>
+                <button onclick="showToast('Filtered to dbt Transformation Runs')" class="text-zinc-500 hover:text-zinc-200 pb-3 -mb-3.5 transition">dbt Runs</button>
+                <button onclick="showToast('Filtered to Airflow DAGs')" class="text-zinc-500 hover:text-zinc-200 pb-3 -mb-3.5 transition">Airflow</button>
+                <button onclick="switchView('quality')" class="text-zinc-500 hover:text-zinc-200 pb-3 -mb-3.5 transition">Data Quality</button>
+              </div>
+              <button onclick="triggerMedallionPulse()" class="btn-glossy px-4 py-1.5 text-xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3l14 9-14 9V3z"/></svg>
+                <span>Trigger Run</span>
+              </button>
+            </div>
+
+            <!-- Medallion Architecture Hero -->
+            <div id="medallion-hero" class="obsidian-card p-6 reveal">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                <div>
+                  <h2 class="font-serif text-xl font-medium text-white">Data Flow (Lakehouse Medallion)</h2>
+                  <p class="text-xs text-zinc-500 mt-0.5">Real-time Delta Lake streaming &amp; batch refinement</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/25 px-3 py-1 rounded-full">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emeraldRich pulse-emerald"></span>
+                  All systems healthy
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-11 gap-4 items-center">
+                <!-- Bronze Layer -->
+                <div id="layer-bronze" class="lg:col-span-3 rounded-2xl bg-black border border-white/[0.08] p-5 relative overflow-hidden transition-all duration-500">
+                  <div class="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-terracotta to-transparent"></div>
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="font-serif text-lg text-white">Bronze <span class="text-terracotta text-sm font-sans">(Raw)</span></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-terracotta shadow-[0_0_12px_#D97757]"></span>
+                  </div>
+                  <p class="text-xs text-zinc-400 mb-4">Ingested from S3, Kafka &amp; APIs</p>
+                  <div class="flex items-end justify-between border-t border-white/[0.06] pt-3">
+                    <div>
+                      <div class="font-mono text-xl font-semibold text-white tabular-nums">3.48M</div>
+                      <div class="text-[11px] text-zinc-500">records</div>
+                    </div>
+                    <span class="text-[11px] font-mono text-emeraldRich">Updated 2m ago</span>
+                  </div>
+                </div>
+
+                <!-- Conduit 1 -->
+                <div class="hidden lg:flex lg:col-span-1 items-center justify-center">
+                  <svg class="w-full h-8" viewBox="0 0 80 32">
+                    <line x1="0" y1="16" x2="80" y2="16" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+                    <line class="conduit-particles" x1="0" y1="16" x2="80" y2="16" stroke="#D97757" stroke-width="2.5" stroke-linecap="round" style="filter: drop-shadow(0 0 6px #D97757);" />
+                  </svg>
+                </div>
+
+                <!-- Silver Layer -->
+                <div id="layer-silver" class="lg:col-span-3 rounded-2xl bg-black border border-white/[0.08] p-5 relative overflow-hidden transition-all duration-500">
+                  <div class="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-white to-transparent"></div>
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="font-serif text-lg text-white">Silver <span class="text-zinc-300 text-sm font-sans">(Cleaned)</span></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_12px_#FFFFFF]"></span>
+                  </div>
+                  <p class="text-xs text-zinc-400 mb-4">Deduplicated, standardized &amp; enriched</p>
+                  <div class="flex items-end justify-between border-t border-white/[0.06] pt-3">
+                    <div>
+                      <div class="font-mono text-xl font-semibold text-white tabular-nums">3.48M</div>
+                      <div class="text-[11px] text-zinc-500">records</div>
+                    </div>
+                    <span class="text-[11px] font-mono text-emeraldRich">Updated 2m ago</span>
+                  </div>
+                </div>
+
+                <!-- Conduit 2 -->
+                <div class="hidden lg:flex lg:col-span-1 items-center justify-center">
+                  <svg class="w-full h-8" viewBox="0 0 80 32">
+                    <line x1="0" y1="16" x2="80" y2="16" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+                    <line class="conduit-particles" x1="0" y1="16" x2="80" y2="16" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" style="filter: drop-shadow(0 0 6px #F59E0B);" />
+                  </svg>
+                </div>
+
+                <!-- Gold Layer -->
+                <div id="layer-gold" class="lg:col-span-3 rounded-2xl bg-black border border-white/[0.08] p-5 relative overflow-hidden transition-all duration-500">
+                  <div class="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-liquidGold to-transparent"></div>
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="font-serif text-lg text-white">Gold <span class="text-liquidGold text-sm font-sans">(Curated)</span></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-liquidGold shadow-[0_0_12px_#F59E0B]"></span>
+                  </div>
+                  <p class="text-xs text-zinc-400 mb-4">Business-ready marts for Analytics &amp; AI</p>
+                  <div class="flex items-end justify-between border-t border-white/[0.06] pt-3">
+                    <div>
+                      <div class="font-mono text-xl font-semibold text-white tabular-nums">182.4K</div>
+                      <div class="text-[11px] text-zinc-500">records</div>
+                    </div>
+                    <span class="text-[11px] font-mono text-emeraldRich">Updated 1m ago</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3-Column Monitor Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <!-- dbt Runs -->
+              <div class="obsidian-card p-5 reveal">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="font-serif text-lg text-white">dbt Transformation Runs</h3>
+                  <span class="text-[11px] font-mono text-amethyst">v1.8 Core</span>
+                </div>
+                <div class="space-y-2.5 text-xs font-mono">
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <span class="text-zinc-200">stg_orders</span>
+                    <span class="text-emeraldRich bg-emeraldRich/10 px-2 py-0.5 rounded-full">Success</span>
+                    <span class="text-zinc-500">1m 14s</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <span class="text-zinc-200">int_sales</span>
+                    <span class="text-emeraldRich bg-emeraldRich/10 px-2 py-0.5 rounded-full">Success</span>
+                    <span class="text-zinc-500">2m 08s</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <span class="text-zinc-200">fct_revenue</span>
+                    <span class="text-emeraldRich bg-emeraldRich/10 px-2 py-0.5 rounded-full">Success</span>
+                    <span class="text-zinc-500">3m 21s</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <span class="text-zinc-200">dim_customers</span>
+                    <span class="text-emeraldRich bg-emeraldRich/10 px-2 py-0.5 rounded-full">Success</span>
+                    <span class="text-zinc-500">58s</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Airflow Execution Timeline -->
+              <div class="obsidian-card p-5 reveal flex flex-col justify-between" style="transition-delay: 80ms;">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <h3 class="font-serif text-lg text-white">Airflow Execution Timeline</h3>
+                  </div>
+                  <p class="font-mono text-[11px] text-zinc-500 mb-6">DAG: retail_lakehouse_pipeline</p>
+
+                  <!-- Animated DAG Nodes -->
+                  <div class="relative flex items-center justify-between px-2 py-4">
+                    <div class="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-0.5 bg-emeraldRich/40"></div>
+                    <div class="relative z-10 flex flex-col items-center gap-1.5">
+                      <div class="w-7 h-7 rounded-full bg-emeraldRich/20 border border-emeraldRich text-emeraldRich flex items-center justify-center text-xs shadow-[0_0_12px_rgba(16,185,129,0.45)]">✓</div>
+                      <span class="text-[11px] text-white font-medium">Ingest</span>
+                      <span class="text-[10px] font-mono text-zinc-500">4m</span>
+                    </div>
+                    <div class="relative z-10 flex flex-col items-center gap-1.5">
+                      <div class="w-7 h-7 rounded-full bg-emeraldRich/20 border border-emeraldRich text-emeraldRich flex items-center justify-center text-xs shadow-[0_0_12px_rgba(16,185,129,0.45)]">✓</div>
+                      <span class="text-[11px] text-white font-medium">Transform</span>
+                      <span class="text-[10px] font-mono text-zinc-500">7m</span>
+                    </div>
+                    <div class="relative z-10 flex flex-col items-center gap-1.5">
+                      <div class="w-7 h-7 rounded-full bg-emeraldRich/20 border border-emeraldRich text-emeraldRich flex items-center justify-center text-xs shadow-[0_0_12px_rgba(16,185,129,0.45)]">✓</div>
+                      <span class="text-[11px] text-white font-medium">Quality</span>
+                      <span class="text-[10px] font-mono text-zinc-500">2m</span>
+                    </div>
+                    <div class="relative z-10 flex flex-col items-center gap-1.5">
+                      <div class="w-7 h-7 rounded-full bg-emeraldRich/20 border border-emeraldRich text-emeraldRich flex items-center justify-center text-xs shadow-[0_0_12px_rgba(16,185,129,0.45)]">✓</div>
+                      <span class="text-[11px] text-white font-medium">Publish</span>
+                      <span class="text-[10px] font-mono text-zinc-500">5m</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs font-mono">
+                  <span class="text-zinc-400">Status: <span class="text-emeraldRich">Success</span></span>
+                  <span class="text-zinc-400">Duration: <span class="text-white">18m 26s</span></span>
+                </div>
+              </div>
+
+              <!-- Data Quality Checks -->
+              <div class="obsidian-card p-5 reveal" style="transition-delay: 160ms;">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="font-serif text-lg text-white">Data Quality Checks</h3>
+                  <span class="text-[11px] font-mono text-emeraldRich">4 / 4 Passed</span>
+                </div>
+                <div class="space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <span class="text-zinc-200">Row count (Silver vs Bronze)</span>
+                    <span class="font-mono text-emeraldRich">3,482,910</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <span class="text-zinc-200">Nulls in key columns</span>
+                    <span class="font-mono text-emeraldRich">0.02%</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <span class="text-zinc-200">Duplicate order_id</span>
+                    <span class="font-mono text-emeraldRich">0 rows</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                    <span class="text-zinc-200">Revenue &gt;= 0</span>
+                    <span class="font-mono text-emeraldRich">100.0%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- VIEW 4: DATA EXPLORER                                     -->
+          <!-- ========================================================= -->
+          <section id="view-explorer" class="view-section space-y-6">
+            <div class="obsidian-card p-6 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 class="font-serif text-xl text-white">Lakehouse Catalog</h2>
+                <p class="text-xs text-zinc-400 mt-0.5">Browse Delta tables across Bronze, Silver, and Gold schemas or ingest new datasets.</p>
+              </div>
+              <button onclick="openImportModal()" class="btn-glossy px-4 py-2 text-xs">
+                <span>Launch Ingestion Studio</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="obsidian-card p-5">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono text-sm text-white">gold.sales_orders</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-liquidGold/15 text-liquidGold">Gold</span>
+                </div>
+                <p class="text-xs text-zinc-400 mt-2">Curated transactional orders partitioned by order_date with net revenue &amp; margin metrics.</p>
+                <div class="mt-4 flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                  <span>182,450 rows · 14 cols</span>
+                  <span>Delta v412</span>
+                </div>
+              </div>
+              <div class="obsidian-card p-5">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono text-sm text-white">silver.customer_events</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-zinc-200">Silver</span>
+                </div>
+                <p class="text-xs text-zinc-400 mt-2">Cleaned clickstream &amp; checkout funnel events joined with active customer identities.</p>
+                <div class="mt-4 flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                  <span>3,482,910 rows · 22 cols</span>
+                  <span>Delta v891</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- VIEW 5: SQL WORKSPACE / QUALITY / SETTINGS (Streamlined)  -->
+          <!-- ========================================================= -->
+          <section id="view-sql" class="view-section">
+            <div class="obsidian-card p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="font-serif text-xl text-white">Interactive SQL Scratchpad</h2>
+                <button onclick="showToast('Query executed in 0.42s · 10,482 rows scanned')" class="btn-glossy px-4 py-1.5 text-xs">Run Query</button>
+              </div>
+              <textarea class="w-full h-48 bg-black border border-white/10 rounded-xl p-4 font-mono text-xs text-zinc-200 focus:outline-none focus:border-white/25 resize-none">SELECT category, COUNT(*) AS orders, SUM(revenue) AS total_revenue
+FROM gold.sales_orders
+WHERE order_date >= CURRENT_DATE - INTERVAL '30 days'
+GROUP BY 1
+ORDER BY total_revenue DESC;</textarea>
+            </div>
+          </section>
+
+          <section id="view-quality" class="view-section">
+            <div class="obsidian-card p-6 space-y-4">
+              <h2 class="font-serif text-xl text-white">Data Quality Observability</h2>
+              <p class="text-sm text-zinc-400">All 24 automated Soda &amp; dbt expectations are currently passing with 99.8% freshness SLA compliance.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                <div class="p-4 rounded-xl bg-black border border-white/[0.07]"><div class="text-xs text-zinc-500">Freshness Score</div><div class="font-mono text-2xl text-emeraldRich mt-1">99.9%</div></div>
+                <div class="p-4 rounded-xl bg-black border border-white/[0.07]"><div class="text-xs text-zinc-500">Schema Drift Events</div><div class="font-mono text-2xl text-white mt-1">0</div></div>
+                <div class="p-4 rounded-xl bg-black border border-white/[0.07]"><div class="text-xs text-zinc-500">Anomalies (7d)</div><div class="font-mono text-2xl text-terracotta mt-1">1 Resolved</div></div>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-settings" class="view-section">
+            <div class="obsidian-card p-6 space-y-4">
+              <h2 class="font-serif text-xl text-white">Workspace Settings</h2>
+              <p class="text-sm text-zinc-400">Environment: <span class="font-mono text-white">Retail Analytics · Prod (ap-south-1)</span> · Storage: <span class="font-mono text-white">AWS S3 + Delta Lake 3.2</span></p>
+            </div>
+          </section>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- CINEMATIC DATA INGESTION STUDIO MODAL                               -->
+  <!-- =================================================================== -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="obsidian-card w-full max-w-2xl p-6 sm:p-8 relative">
+      <button onclick="closeImportModal()" class="absolute top-5 right-5 text-zinc-400 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition" aria-label="Close modal">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <!-- Stage 0: Dropzone & Sample Selection -->
+      <div id="ingest-stage-select" class="space-y-6">
+        <div>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-terracotta">Data Ingestion Studio</span>
+          <h2 class="font-serif text-2xl sm:text-3xl font-medium text-white mt-1">Import into Lakehouse</h2>
+          <p class="text-xs sm:text-sm text-zinc-400 mt-1">Drop a local CSV/JSON file or launch a live streaming ingestion from sample datasets.</p>
+        </div>
+
+        <!-- Magnetic Dropzone -->
+        <label id="dropzone" class="block border border-dashed border-white/20 hover:border-white/45 rounded-2xl p-8 text-center bg-black/60 cursor-pointer transition-all duration-300 group">
+          <input type="file" id="file-input" class="hidden" accept=".csv,.json,.parquet" onchange="handleFileSelect(event)" />
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-white/[0.06] border border-white/15 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          </div>
+          <div class="text-sm font-medium text-white">Drop Parquet, CSV, or JSON here</div>
+          <div class="text-xs text-zinc-500 mt-1">Auto-schema inference · Bronze → Silver → Gold routing</div>
+        </label>
+
+        <!-- One-Click Sample Datasets -->
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2.5">Or stream a sample dataset</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button onclick="startIngestion('q1_retail_orders.parquet', '48.2 MB', 142850)" class="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/25 text-left transition group">
+              <div class="font-mono text-xs text-white truncate">q1_retail_orders.parquet</div>
+              <div class="text-[11px] text-zinc-500 mt-1 flex items-center justify-between">
+                <span>48.2 MB</span>
+                <span class="text-terracotta group-hover:translate-x-0.5 transition-transform">→</span>
+              </div>
+            </button>
+            <button onclick="startIngestion('customer_events_stream.json', '19.4 MB', 86420)" class="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/25 text-left transition group">
+              <div class="font-mono text-xs text-white truncate">customer_events.json</div>
+              <div class="text-[11px] text-zinc-500 mt-1 flex items-center justify-between">
+                <span>19.4 MB</span>
+                <span class="text-cyanGlow group-hover:translate-x-0.5 transition-transform">→</span>
+              </div>
+            </button>
+            <button onclick="startIngestion('inventory_delta_sync.csv', '12.8 MB', 54190)" class="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/25 text-left transition group">
+              <div class="font-mono text-xs text-white truncate">inventory_delta.csv</div>
+              <div class="text-[11px] text-zinc-500 mt-1 flex items-center justify-between">
+                <span>12.8 MB</span>
+                <span class="text-liquidGold group-hover:translate-x-0.5 transition-transform">→</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage 1–4: Live Animated Ingestion Pipeline -->
+      <div id="ingest-stage-running" class="hidden space-y-6 py-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <div id="ingest-status-pill" class="inline-flex items-center gap-2 font-mono text-[11px] text-terracotta bg-terracotta/10 border border-terracotta/30 px-2.5 py-0.5 rounded-full">
+              <span class="w-1.5 h-1.5 rounded-full bg-terracotta animate-ping"></span>
+              Ingesting Stream
+            </div>
+            <h3 id="ingest-filename" class="font-serif text-2xl text-white mt-2">q1_retail_orders.parquet</h3>
+          </div>
+          <div class="text-right font-mono">
+            <div id="ingest-counter" class="text-2xl font-semibold text-white tabular-nums">0</div>
+            <div id="ingest-speed" class="text-[11px] text-zinc-400">0.0 MB/s</div>
+          </div>
+        </div>
+
+        <!-- Glossy Liquid Progress Bar -->
+        <div class="relative h-2.5 w-full bg-white/[0.07] rounded-full overflow-hidden">
+          <div id="ingest-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-terracotta via-white to-cyanGlow shadow-[0_0_20px_rgba(255,255,255,0.65)] transition-all duration-150"></div>
+        </div>
+
+        <!-- Live Schema Auto-Detection -->
+        <div class="rounded-xl bg-black border border-white/[0.07] p-4">
+          <div class="text-[11px] font-mono text-zinc-500 mb-2.5">AUTO-DETECTED SCHEMA</div>
+          <div id="ingest-schema-badges" class="flex flex-wrap gap-2 min-h-[30px]"></div>
+        </div>
+
+        <!-- Mini Medallion Routing Progress -->
+        <div class="grid grid-cols-3 gap-3 text-center text-xs font-mono">
+          <div id="step-bronze" class="p-3 rounded-xl bg-black border border-white/[0.06] text-zinc-500 transition-all duration-500">
+            <div>Bronze Raw</div>
+            <div class="text-[10px] mt-1 status-text">Waiting...</div>
+          </div>
+          <div id="step-silver" class="p-3 rounded-xl bg-black border border-white/[0.06] text-zinc-500 transition-all duration-500">
+            <div>Silver Clean</div>
+            <div class="text-[10px] mt-1 status-text">Waiting...</div>
+          </div>
+          <div id="step-gold" class="p-3 rounded-xl bg-black border border-white/[0.06] text-zinc-500 transition-all duration-500">
+            <div>Gold Curated</div>
+            <div class="text-[10px] mt-1 status-text">Waiting...</div>
+          </div>
+        </div>
+
+        <!-- Completion Specular Burst & CTA -->
+        <div id="ingest-complete-box" class="hidden pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/[0.08]">
+          <div class="flex items-center gap-3">
+            <div class="relative w-9 h-9 rounded-full bg-emeraldRich/20 border border-emeraldRich text-emeraldRich flex items-center justify-center">
+              <span class="absolute inset-0 rounded-full border border-white/60 burst-ring"></span>
+              ✓
+            </div>
+            <div>
+              <div class="text-sm font-medium text-white">Lakehouse Updated</div>
+              <div class="text-xs text-zinc-400">Overview KPIs &amp; Pipeline table synced live.</div>
+            </div>
+          </div>
+          <button onclick="finishIngestionAndView()" class="btn-glossy px-5 py-2 text-xs">View Updated Dashboard →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sleek Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-300 bg-obsidian/95 backdrop-blur-xl border border-white/15 text-white text-xs font-medium px-4 py-3 rounded-full shadow-2xl flex items-center gap-2.5">
+    <span class="w-2 h-2 rounded-full bg-emeraldRich"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATE & DATA
+    // =========================================================================
+    const state = {
+      currentView: 'overview',
+      trendMetric: 'revenue',
+      kpis: {
+        revenueM: 24.8,
+        orders: 10482,
+        customers: 2840,
+        health: 99.8,
+      },
+      pipelines: [
+        { name: 'ingest_orders', type: 'Ingestion', badge: 'bg-sapphire/15 text-cyanGlow border-sapphire/30', started: 'Mar 31, 2025, 11:30 AM', duration: '4m 12s', records: 3482910 },
+        { name: 'transform_sales', type: 'dbt', badge: 'bg-amethyst/15 text-amethyst border-amethyst/30', started: 'Mar 31, 2025, 11:35 AM', duration: '7m 26s', records: 3482910 },
+        { name: 'build_gold_marts', type: 'Transformation', badge: 'bg-liquidGold/15 text-liquidGold border-liquidGold/30', started: 'Mar 31, 2025, 11:44 AM', duration: '5m 03s', records: 182450 },
+      ],
+      trendData: {
+        revenue: {
+          label: '₹24,800,000 total revenue',
+          unit: '₹',
+          suffix: 'L',
+          points: [
+            { d: 'Mar 1', v: 5.2 }, { d: 'Mar 4', v: 6.1 }, { d: 'Mar 7', v: 5.8 },
+            { d: 'Mar 10', v: 7.4 }, { d: 'Mar 13', v: 7.1 }, { d: 'Mar 16', v: 8.3 },
+            { d: 'Mar 19', v: 7.9 }, { d: 'Mar 22', v: 9.2 }, { d: 'Mar 25', v: 9.0 },
+            { d: 'Mar 28', v: 10.6 }, { d: 'Mar 31', v: 11.4 }
+          ]
+        },
+        orders: {
+          label: '10,482 total orders',
+          unit: '',
+          suffix: ' orders',
+          points: [
+            { d: 'Mar 1', v: 260 }, { d: 'Mar 4', v: 310 }, { d: 'Mar 7', v: 295 },
+            { d: 'Mar 10', v: 350 }, { d: 'Mar 13', v: 340 }, { d: 'Mar 16', v: 390 },
+            { d: 'Mar 19', v: 375 }, { d: 'Mar 22', v: 420 }, { d: 'Mar 25', v: 410 },
+            { d: 'Mar 28', v: 465 }, { d: 'Mar 31', v: 495 }
+          ]
+        }
+      },
+      categories: [
+        { name: 'Electronics', pct: 34.2, count: 3585, color: '#38BDF8' },
+        { name: 'Fashion', pct: 21.7, count: 2275, color: '#2563EB' },
+        { name: 'Home & Living', pct: 16.3, count: 1709, color: '#8B5CF6' },
+        { name: 'Grocery', pct: 14.1, count: 1478, color: '#D97757' },
+        { name: 'Beauty', pct: 8.9, count: 933, color: '#F59E0B' },
+        { name: 'Others', pct: 4.8, count: 502, color: '#71717A' },
+      ]
+    };
+
+    const viewMeta = {
+      overview: { title: 'Overview', subtitle: 'Unified view of your data, pipelines, and business performance' },
+      explorer: { title: 'Data Explorer', subtitle: 'Inspect Delta tables, schemas, and ingest new datasets' },
+      analyst: { title: 'AI Analyst', subtitle: 'Ask questions in natural language to analyze your lakehouse' },
+      sql: { title: 'SQL Workspace', subtitle: 'Query curated Gold and Silver Delta tables directly' },
+      pipelines: { title: 'Pipeline Monitor', subtitle: 'Monitor data pipelines, dbt transformations, and Airflow DAGs' },
+      quality: { title: 'Data Quality', subtitle: 'Automated freshness, schema drift, and anomaly checks' },
+      settings: { title: 'Settings', subtitle: 'Workspace configuration, compute clusters, and access' },
+    };
+
+    // =========================================================================
+    // CURSOR SPECULAR SPOTLIGHT & SCROLL PROGRESS
+    // =========================================================================
+    document.addEventListener('mousemove', (e) => {
+      document.querySelectorAll('.obsidian-card').forEach((card) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+      });
+    });
+
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+      document.getElementById('scroll-progress').style.width = `${progress}%`;
+    });
+
+    // IntersectionObserver for buttery scroll reveals
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+        }
+      });
+    }, { threshold: 0.08 });
+
+    function observeReveals() {
+      document.querySelectorAll('.reveal').forEach((el) => revealObserver.observe(el));
+    }
+
+    // =========================================================================
+    // NAVIGATION
+    // =========================================================================
+    function switchView(viewId) {
+      state.currentView = viewId;
+      document.querySelectorAll('.view-section').forEach((sec) => sec.classList.remove('active'));
+      const target = document.getElementById(`view-${viewId}`);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-item').forEach((item) => {
+        item.classList.toggle('active', item.dataset.view === viewId);
+      });
+
+      const meta = viewMeta[viewId] || viewMeta.overview;
+      document.getElementById('page-title').textContent = meta.title;
+      document.getElementById('page-subtitle').textContent = meta.subtitle;
+
+      toggleMobileSidebar(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(observeReveals, 50);
+    }
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('mobile-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // KPI COUNT-UP ANIMATION
+    // =========================================================================
+    function animateNumber(elId, start, end, duration, formatter) {
+      const el = document.getElementById(elId);
+      const startTime = performance.now();
+      function tick(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const current = start + (end - start) * eased;
+        el.textContent = formatter(current);
+        if (t < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function runInitialKPIs() {
+      animateNumber('kpi-revenue', 0, state.kpis.revenueM, 1200, (v) => `₹${v.toFixed(1)}M`);
+      animateNumber('kpi-orders', 0, state.kpis.orders, 1200, (v) => Math.round(v).toLocaleString());
+      animateNumber('kpi-customers', 0, state.kpis.customers, 1200, (v) => Math.round(v).toLocaleString());
+      animateNumber('kpi-health', 85, state.kpis.health, 1200, (v) => `${v.toFixed(1)}%`);
+    }
+
+    // =========================================================================
+    // INTERACTIVE REVENUE / ORDERS AREA CHART
+    // =========================================================================
+    function renderTrendChart(metric) {
+      const data = state.trendData[metric];
+      document.getElementById('trend-total-label').textContent = data.label;
+
+      const svg = document.getElementById('trend-svg');
+      const W = 700, H = 220, padX = 16, padY = 20;
+      const vals = data.points.map((p) => p.v);
+      const minV = Math.min(...vals) * 0.85;
+      const maxV = Math.max(...vals) * 1.08;
+
+      const coords = data.points.map((p, i) => ({
+        x: padX + (i / (data.points.length - 1)) * (W - padX * 2),
+        y: H - padY - ((p.v - minV) / (maxV - minV)) * (H - padY * 2),
+        ...p
+      }));
+
+      // Smooth cubic bezier path
+      let lineD = `M ${coords[0].x} ${coords[0].y}`;
+      for (let i = 0; i < coords.length - 1; i++) {
+        const c1x = coords[i].x + (coords[i + 1].x - coords[i].x) * 0.45;
+        const c2x = coords[i + 1].x - (coords[i + 1].x - coords[i].x) * 0.45;
+        lineD += ` C ${c1x} ${coords[i].y}, ${c2x} ${coords[i + 1].y}, ${coords[i + 1].x} ${coords[i + 1].y}`;
+      }
+      const areaD = `${lineD} L ${coords[coords.length - 1].x} ${H} L ${coords[0].x} ${H} Z`;
+
+      const strokeGrad = metric === 'revenue'
+        ? `<stop offset="0%" stop-color="#2563EB"/><stop offset="100%" stop-color="#38BDF8"/>`
+        : `<stop offset="0%" stop-color="#8B5CF6"/><stop offset="100%" stop-color="#D97757"/>`;
+      const fillTop = metric === 'revenue' ? 'rgba(56, 189, 248, 0.24)' : 'rgba(139, 92, 246, 0.24)';
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="trendLineGrad" x1="0" y1="0" x2="1" y2="0">${strokeGrad}</linearGradient>
+          <linearGradient id="trendAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${fillTop}"/>
+            <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+          </linearGradient>
+        </defs>
+        ${[0.25, 0.5, 0.75].map((r) => `<line x1="0" y1="${H * r}" x2="${W}" y2="${H * r}" stroke="rgba(255,255,255,0.05)" stroke-dasharray="4 4"/>`).join('')}
+        <path d="${areaD}" fill="url(#trendAreaGrad)" />
+        <path class="chart-main-line" d="${lineD}" fill="none" stroke="url(#trendLineGrad)" stroke-width="2.8" stroke-linecap="round" style="filter: drop-shadow(0 0 10px ${metric === 'revenue' ? 'rgba(56,189,248,0.5)' : 'rgba(139,92,246,0.5)'});" />
+        <line id="chart-crosshair" x1="0" y1="0" x2="0" y2="${H}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="3 3" opacity="0" />
+        <circle id="chart-dot" cx="0" cy="0" r="5.5" fill="#FFFFFF" stroke="#000000" stroke-width="2" opacity="0" style="filter: drop-shadow(0 0 10px #FFFFFF);" />
+        ${coords.map((c, idx) => `
+          <text x="${c.x}" y="${H + 16}" text-anchor="middle" fill="#71717A" font-size="10" font-family="JetBrains Mono">${idx % 2 === 0 ? c.d : ''}</text>
+          <rect x="${c.x - 28}" y="0" width="56" height="${H}" fill="transparent" class="cursor-crosshair"
+            onmouseenter="showTrendTooltip(${c.x}, ${c.y}, '${c.d}', '${data.unit}${c.v}${data.suffix}')"
+            onmouseleave="hideTrendTooltip()" />
+        `).join('')}
+      `;
+    }
+
+    function showTrendTooltip(x, y, date, val) {
+      const crosshair = document.getElementById('chart-crosshair');
+      const dot = document.getElementById('chart-dot');
+      const tt = document.getElementById('trend-tooltip');
+      const container = document.getElementById('trend-chart-container');
+
+      crosshair.setAttribute('x1', x);
+      crosshair.setAttribute('x2', x);
+      crosshair.setAttribute('opacity', '1');
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', y);
+      dot.setAttribute('opacity', '1');
+
+      document.getElementById('tt-date').textContent = date + ', 2025';
+      document.getElementById('tt-val').textContent = val;
+
+      const pctX = (x / 700) * container.clientWidth;
+      const pctY = (y / 240) * container.clientHeight;
+      tt.style.left = `${Math.min(container.clientWidth - 135, Math.max(8, pctX - 55))}px`;
+      tt.style.top = `${Math.max(0, pctY - 58)}px`;
+      tt.style.opacity = '1';
+    }
+
+    function hideTrendTooltip() {
+      const crosshair = document.getElementById('chart-crosshair');
+      const dot = document.getElementById('chart-dot');
+      if (crosshair) crosshair.setAttribute('opacity', '0');
+      if (dot) dot.setAttribute('opacity', '0');
+      document.getElementById('trend-tooltip').style.opacity = '0';
+    }
+
+    function switchTrendMetric(metric) {
+      state.trendMetric = metric;
+      const btnRev = document.getElementById('toggle-revenue');
+      const btnOrd = document.getElementById('toggle-orders');
+      if (metric === 'revenue') {
+        btnRev.className = 'px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-300 pill-glossy-active';
+        btnOrd.className = 'px-4 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white transition-all duration-300';
+      } else {
+        btnOrd.className = 'px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-300 pill-glossy-active';
+        btnRev.className = 'px-4 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white transition-all duration-300';
+      }
+      renderTrendChart(metric);
+    }
+
+    // =========================================================================
+    // INTERACTIVE DONUT CHART
+    // =========================================================================
+    function renderDonutChart() {
+      const svg = document.getElementById('donut-svg');
+      const legend = document.getElementById('donut-legend');
+      const r = 68, cx = 90, cy = 90;
+      const circ = 2 * Math.PI * r;
+      let offset = 0;
+
+      svg.innerHTML = state.categories.map((cat, i) => {
+        const dash = (cat.pct / 100) * circ;
+        const slice = `<circle class="donut-slice" data-idx="${i}" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${cat.color}" stroke-width="18" stroke-dasharray="${dash - 2} ${circ}" stroke-dashoffset="${-offset}" onmouseenter="highlightDonut(${i})" onmouseleave="resetDonut()" />`;
+        offset += dash;
+        return slice;
+      }).join('');
+
+      legend.innerHTML = state.categories.map((cat, i) => `
+        <div class="flex items-center justify-between px-2 py-1 rounded-lg hover:bg-white/[0.04] cursor-pointer transition" onmouseenter="highlightDonut(${i})" onmouseleave="resetDonut()">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${cat.color}; box-shadow: 0 0 8px ${cat.color}88;"></span>
+            <span class="text-zinc-300">${cat.name}</span>
+          </div>
+          <span class="font-mono text-zinc-200 tabular-nums">${cat.pct}%</span>
+        </div>
+      `).join('');
+    }
+
+    function highlightDonut(idx) {
+      const cat = state.categories[idx];
+      document.getElementById('donut-center-val').textContent = `${cat.pct}%`;
+      document.getElementById('donut-center-label').textContent = `${cat.name} (${cat.count.toLocaleString()})`;
+      document.querySelectorAll('.donut-slice').forEach((el, i) => {
+        el.classList.toggle('highlighted', i === idx);
+        el.style.opacity = i === idx ? '1' : '0.35';
+      });
+    }
+
+    function resetDonut() {
+      document.getElementById('donut-center-val').textContent = state.kpis.orders.toLocaleString();
+      document.getElementById('donut-center-label').textContent = 'Total Orders';
+      document.querySelectorAll('.donut-slice').forEach((el) => {
+        el.classList.remove('highlighted');
+        el.style.opacity = '1';
+      });
+    }
+
+    // =========================================================================
+    // RECENT PIPELINES TABLE
+    // =========================================================================
+    function renderPipelinesTable(highlightFirst = false) {
+      const tbody = document.getElementById('recent-pipelines-tbody');
+      tbody.innerHTML = state.pipelines.map((p, i) => `
+        <tr class="hover:bg-white/[0.025] transition ${highlightFirst && i === 0 ? 'row-highlight-new' : ''}">
+          <td class="py-3.5 font-mono text-white font-medium">${p.name}</td>
+          <td class="py-3.5"><span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${p.badge}">${p.type}</span></td>
+          <td class="py-3.5 font-mono text-xs text-zinc-400">${p.started}</td>
+          <td class="py-3.5 font-mono text-xs text-zinc-300">${p.duration}</td>
+          <td class="py-3.5"><span class="inline-flex items-center gap-1.5 text-xs font-mono text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/25 px-2.5 py-0.5 rounded-full">✓ Success</span></td>
+          <td class="py-3.5 font-mono text-xs text-white text-right tabular-nums">${p.records.toLocaleString()}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // AI ANALYST INTERACTIONS
+    // =========================================================================
+    function copySQL(btn) {
+      const text = document.getElementById('analyst-sql-code').innerText;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      btn.querySelector('span').textContent = 'Copied!';
+      showToast('SQL copied to clipboard');
+      setTimeout(() => (btn.querySelector('span').textContent = 'Copy'), 1800);
+    }
+
+    function setAnalystVisual(mode) {
+      const bars = document.getElementById('analyst-bars');
+      const btnBoth = document.getElementById('analyst-tab-both');
+      const btnTable = document.getElementById('analyst-tab-table');
+      if (mode === 'table') {
+        bars.classList.add('hidden');
+        btnTable.className = 'px-2.5 py-0.5 rounded-full pill-glossy-active font-medium';
+        btnBoth.className = 'px-2.5 py-0.5 rounded-full text-zinc-400 hover:text-white';
+      } else {
+        bars.classList.remove('hidden');
+        btnBoth.className = 'px-2.5 py-0.5 rounded-full pill-glossy-active font-medium';
+        btnTable.className = 'px-2.5 py-0.5 rounded-full text-zinc-400 hover:text-white';
+      }
+    }
+
+    function handleAnalystSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('analyst-input');
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = '';
+      askAnalyst(q);
+    }
+
+    function askAnalyst(question) {
+      const thread = document.getElementById('analyst-thread');
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      // Append User Message
+      const userHtml = `
+        <div class="flex items-start gap-3.5">
+          <div class="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-xs font-semibold text-white shrink-0">D</div>
+          <div class="obsidian-card px-5 py-3.5 flex-1 flex items-center justify-between gap-4">
+            <p class="font-serif text-lg text-white">${question}</p>
+            <span class="font-mono text-[11px] text-zinc-500 shrink-0">${time}</span>
+          </div>
+        </div>
+      `;
+      thread.insertAdjacentHTML('beforeend', userHtml);
+
+      // Append Thinking Placeholder
+      const thinkId = 'think-' + Date.now();
+      thread.insertAdjacentHTML('beforeend', `
+        <div id="${thinkId}" class="flex items-start gap-3.5">
+          <div class="w-8 h-8 rounded-full bg-terracotta/20 border border-terracotta/40 flex items-center justify-center text-terracotta shrink-0 animate-pulse">✦</div>
+          <div class="obsidian-card p-5 flex-1 text-sm text-zinc-400 font-mono">Synthesizing SQL against gold.sales_orders...</div>
+        </div>
+      `);
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+
+      setTimeout(() => {
+        const el = document.getElementById(thinkId);
+        if (!el) return;
+        el.innerHTML = `
+          <div class="w-8 h-8 rounded-full bg-terracotta/20 border border-terracotta/40 flex items-center justify-center text-terracotta shrink-0">✦</div>
+          <div class="obsidian-card p-6 flex-1 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-serif text-base text-white">Live Lakehouse Insight</span>
+              <span class="font-mono text-[11px] text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/25 px-2.5 py-0.5 rounded-full">✓ 0.64s</span>
+            </div>
+            <p class="font-serif text-[16px] text-zinc-200 leading-relaxed">
+              For <span class="italic text-white">"${question}"</span>: West &amp; South India metros contributed <span class="font-mono text-cyanGlow">64.2%</span> of order volume, with average order value rising to <span class="font-mono text-liquidGold">₹2,366</span> (+6.4% MoM) during the final week of March.
+            </p>
+          </div>
+        `;
+      }, 950);
+    }
+
+    function resetAnalystChat() {
+      showToast('Started fresh AI Analyst session');
+    }
+
+    // =========================================================================
+    // PIPELINES MEDALLION TRIGGER
+    // =========================================================================
+    function triggerMedallionPulse() {
+      const hero = document.getElementById('medallion-hero');
+      hero.classList.add('conduit-fast');
+      showToast('Triggered incremental Bronze → Silver → Gold run');
+
+      const layers = ['layer-bronze', 'layer-silver', 'layer-gold'];
+      layers.forEach((id, i) => {
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          el.style.borderColor = 'rgba(255,255,255,0.45)';
+          setTimeout(() => (el.style.borderColor = ''), 700);
+        }, i * 500);
+      });
+
+      setTimeout(() => hero.classList.remove('conduit-fast'), 2200);
+    }
+
+    // =========================================================================
+    // CINEMATIC DATA INGESTION STUDIO MODAL
+    // =========================================================================
+    let lastIngested = null;
+
+    function openImportModal() {
+      const modal = document.getElementById('import-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('ingest-stage-select').classList.remove('hidden');
+      document.getElementById('ingest-stage-running').classList.add('hidden');
+      document.getElementById('ingest-complete-box').classList.add('hidden');
+    }
+
+    function closeImportModal() {
+      const modal = document.getElementById('import-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const mb = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
+      startIngestion(file.name, mb, 118400);
+    }
+
+    function startIngestion(filename, size, totalRecords) {
+      lastIngested = { filename, size, totalRecords };
+      document.getElementById('ingest-stage-select').classList.add('hidden');
+      document.getElementById('ingest-stage-running').classList.remove('hidden');
+      document.getElementById('ingest-filename').textContent = filename;
+      document.getElementById('ingest-bar').style.width = '0%';
+      document.getElementById('ingest-schema-badges').innerHTML = '';
+      document.getElementById('ingest-complete-box').classList.add('hidden');
+
+      ['step-bronze', 'step-silver', 'step-gold'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.className = 'p-3 rounded-xl bg-black border border-white/[0.06] text-zinc-500 transition-all duration-500';
+        el.querySelector('.status-text').textContent = 'Waiting...';
+      });
+
+      const schemas = [
+        'order_id: STRING',
+        'amount_inr: DECIMAL(12,2)',
+        'category: VARCHAR',
+        'event_ts: TIMESTAMP',
+        'region: STRING'
+      ];
+
+      // Staggered Schema Badges
+      schemas.forEach((col, i) => {
+        setTimeout(() => {
+          const badge = document.createElement('span');
+          badge.className = 'font-mono text-[11px] px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/15 text-zinc-200 opacity-0 translate-y-2 transition-all duration-300';
+          badge.textContent = col;
+          document.getElementById('ingest-schema-badges').appendChild(badge);
+          requestAnimationFrame(() => {
+            badge.classList.remove('opacity-0', 'translate-y-2');
+          });
+        }, 250 + i * 180);
+      });
+
+      // Animate Progress Bar, Counter & Medallion Steps
+      const duration = 2600;
+      const start = performance.now();
+      function step(now) {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 2.5);
+        document.getElementById('ingest-bar').style.width = `${eased * 100}%`;
+        document.getElementById('ingest-counter').textContent = Math.round(eased * totalRecords).toLocaleString();
+        document.getElementById('ingest-speed').textContent = `${(24.5 + Math.sin(p * 10) * 6.2).toFixed(1)} MB/s`;
+
+        if (p > 0.2) markStep('step-bronze', 'text-terracotta border-terracotta/40', '✓ Ingested');
+        if (p > 0.55) markStep('step-silver', 'text-white border-white/35', '✓ Cleaned');
+        if (p > 0.88) markStep('step-gold', 'text-liquidGold border-liquidGold/40', '✓ Curated');
+
+        if (p < 1) {
+          requestAnimationFrame(step);
+        } else {
+          document.getElementById('ingest-status-pill').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emeraldRich"></span> Completed`;
+          document.getElementById('ingest-status-pill').className = 'inline-flex items-center gap-2 font-mono text-[11px] text-emeraldRich bg-emeraldRich/10 border border-emeraldRich/30 px-2.5 py-0.5 rounded-full';
+          document.getElementById('ingest-complete-box').classList.remove('hidden');
+
+          // Inject live into state
+          const cleanName = 'ingest_' + filename.split('.')[0].slice(0, 18);
+          state.pipelines.unshift({
+            name: cleanName,
+            type: 'Ingestion',
+            badge: 'bg-terracotta/15 text-terracotta border-terracotta/30',
+            started: 'Just now',
+            duration: '2.6s',
+            records: totalRecords,
+          });
+          state.kpis.revenueM = +(state.kpis.revenueM + 0.9).toFixed(1);
+          state.kpis.orders += Math.round(totalRecords / 120);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function markStep(id, activeClasses, text) {
+      const el = document.getElementById(id);
+      if (el.dataset.done === '1') return;
+      el.dataset.done = '1';
+      el.className = `p-3 rounded-xl bg-black border transition-all duration-500 ${activeClasses}`;
+      el.querySelector('.status-text').textContent = text;
+    }
+
+    function finishIngestionAndView() {
+      closeImportModal();
+      switchView('overview');
+      renderPipelinesTable(true);
+      animateNumber('kpi-revenue', state.kpis.revenueM - 0.9, state.kpis.revenueM, 900, (v) => `₹${v.toFixed(1)}M`);
+      animateNumber('kpi-orders', state.kpis.orders - 1000, state.kpis.orders, 900, (v) => Math.round(v).toLocaleString());
+      resetDonut();
+      showToast(`Synced ${lastIngested.filename} into Gold Lakehouse`);
+      ['step-bronze', 'step-silver', 'step-gold'].forEach((id) => (document.getElementById(id).dataset.done = ''));
+    }
+
+    // =========================================================================
+    // TOAST HELPER
+    // =========================================================================
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2800);
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      observeReveals();
+      runInitialKPIs();
+      renderTrendChart('revenue');
+      renderDonutChart();
+      renderPipelinesTable();
+    });
+  </script>
+</body>
+</html>

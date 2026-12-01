@@ -217,7 +217,8 @@ class PipelineRunner:
         try:
             for path in resolved_paths:
                 suffix = path.suffix.lower()
-                source_type = "spreadsheet" if suffix == ".xlsx" else ("json" if suffix in {".json", ".jsonl"} else "csv")
+                source_type = {".xlsx": "spreadsheet", ".json": "json", ".jsonl": "json",
+                               ".parquet": "parquet"}.get(suffix, "csv")
                 receipts.append(
                     self.lake.store_file(
                         dataset="flexible_sales",

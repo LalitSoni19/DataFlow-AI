@@ -1,0 +1,346 @@
+:root {
+      --bg-pitch: #000000;
+      --bg-obsidian: #070709;
+      --bg-card: #0B0B0E;
+      --border-glass: rgba(255, 255, 255, 0.08);
+      --border-top-catch: rgba(255, 255, 255, 0.14);
+      --terracotta: #D97757;
+      --sapphire: #2563EB;
+      --cyan: #38BDF8;
+      --emerald: #10B981;
+      --amethyst: #8B5CF6;
+      --gold: #F59E0B;
+      --ease-luxury: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      background-color: var(--bg-pitch);
+      color: #FAFAFA;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* Pitch-Black Obsidian Bento Card with Specular Top Edge & Cursor Spotlight */
+    .obsidian-card {
+      position: relative;
+      background: linear-gradient(180deg, rgba(16, 16, 21, 0.92) 0%, rgba(10, 10, 13, 0.96) 100%);
+      border: 1px solid var(--border-glass);
+      box-shadow:
+        inset 0 1px 0 var(--border-top-catch),
+        0 12px 32px -12px rgba(0, 0, 0, 0.85);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform 0.45s var(--ease-luxury), border-color 0.35s ease, box-shadow 0.45s var(--ease-luxury);
+    }
+
+    .obsidian-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        420px circle at var(--mouse-x, 50%) var(--mouse-y, -20%),
+        rgba(255, 255, 255, 0.065),
+        transparent 60%
+      );
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .obsidian-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: translateY(-2px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 20px 44px -14px rgba(0, 0, 0, 0.95);
+    }
+
+    .obsidian-card:hover::before {
+      opacity: 1;
+    }
+
+    .obsidian-card > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Glossy Luminous White Button with Diagonal Light-Sheen Sweep */
+    .btn-glossy {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background: linear-gradient(180deg, #FFFFFF 0%, #E8EBF0 100%);
+      color: #050505;
+      font-weight: 600;
+      border-radius: 9999px;
+      box-shadow:
+        inset 0 1px 1px #FFFFFF,
+        0 0 24px rgba(255, 255, 255, 0.16),
+        0 4px 12px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+      transition: transform 0.25s var(--ease-luxury), box-shadow 0.3s ease;
+      cursor: pointer;
+    }
+
+    .btn-glossy::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -75%;
+      width: 50%;
+      height: 200%;
+      background: linear-gradient(
+        105deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.85) 50%,
+        transparent 80%
+      );
+      transform: skewX(-20deg);
+      transition: left 0.65s var(--ease-luxury);
+      pointer-events: none;
+    }
+
+    .btn-glossy:hover {
+      transform: translateY(-1px) scale(1.015);
+      box-shadow:
+        inset 0 1px 1px #FFFFFF,
+        0 0 32px rgba(255, 255, 255, 0.28),
+        0 8px 20px rgba(0, 0, 0, 0.75);
+    }
+
+    .btn-glossy:hover::after {
+      left: 135%;
+    }
+
+    .btn-glossy:active {
+      transform: scale(0.98);
+    }
+
+    /* Glossy Segmented Pill Active */
+    .pill-glossy-active {
+      background: linear-gradient(180deg, #FFFFFF 0%, #E8EBF0 100%);
+      color: #050505;
+      box-shadow: inset 0 1px 1px #FFFFFF, 0 2px 12px rgba(255, 255, 255, 0.18);
+    }
+
+    /* Secondary Obsidian Button */
+    .btn-obsidian {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #E4E4E7;
+      border-radius: 9999px;
+      transition: all 0.25s var(--ease-luxury);
+      cursor: pointer;
+    }
+    .btn-obsidian:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+
+    /* Sidebar Navigation Active State */
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.625rem 0.875rem;
+      border-radius: 10px;
+      color: #8E8E98;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: all 0.25s var(--ease-luxury);
+      cursor: pointer;
+    }
+    .nav-item:hover {
+      color: #FAFAFA;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .nav-item.active {
+      color: #FFFFFF;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    .nav-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 20%;
+      bottom: 20%;
+      width: 3px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #D4D4D8 100%);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.7);
+    }
+
+    /* Scroll Reveal Animations */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      filter: blur(4px);
+      transition:
+        opacity 0.75s var(--ease-luxury),
+        transform 0.75s var(--ease-luxury),
+        filter 0.75s var(--ease-luxury);
+      will-change: opacity, transform, filter;
+    }
+    .reveal.in-view {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    /* View Transition */
+    .view-section {
+      display: none;
+      animation: viewFadeIn 0.5s var(--ease-luxury) forwards;
+    }
+    .view-section.active {
+      display: block;
+    }
+    @keyframes viewFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* SVG Line Draw Animation */
+    .sparkline-path {
+      stroke-dasharray: 400;
+      stroke-dashoffset: 400;
+      animation: drawStroke 1.4s var(--ease-luxury) forwards;
+    }
+    .chart-main-line {
+      stroke-dasharray: 1600;
+      stroke-dashoffset: 1600;
+      animation: drawStroke 1.6s var(--ease-luxury) forwards;
+    }
+    @keyframes drawStroke {
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    /* Breathing Pulse */
+    @keyframes breatheEmerald {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+      }
+    }
+    .pulse-emerald {
+      animation: breatheEmerald 2.4s infinite ease-in-out;
+    }
+
+    /* Medallion Data Particle Flow */
+    @keyframes particleFlow {
+      0% {
+        stroke-dashoffset: 120;
+      }
+      100% {
+        stroke-dashoffset: 0;
+      }
+    }
+    .conduit-particles {
+      stroke-dasharray: 6 18;
+      animation: particleFlow 2.2s linear infinite;
+    }
+    .conduit-fast .conduit-particles {
+      animation-duration: 0.55s;
+    }
+
+    /* Ingestion Modal Specular Ring Burst */
+    @keyframes specularBurst {
+      0% {
+        transform: scale(0.5);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scale(2.4);
+        opacity: 0;
+      }
+    }
+    .burst-ring {
+      animation: specularBurst 0.95s var(--ease-luxury) forwards;
+    }
+
+    /* Newly Injected Row Highlight */
+    @keyframes newRowGlow {
+      0% {
+        background-color: rgba(217, 119, 87, 0.22);
+      }
+      100% {
+        background-color: transparent;
+      }
+    }
+    .row-highlight-new {
+      animation: newRowGlow 2.8s ease-out forwards;
+    }
+
+    /* Hairline Scroll Progress Bar */
+    #scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 0%;
+      background: linear-gradient(90deg, #D97757 0%, #FFFFFF 50%, #38BDF8 100%);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+      z-index: 60;
+      transition: width 0.1s linear;
+    }
+
+    /* Donut Slice Hover */
+    .donut-slice {
+      transition: transform 0.35s var(--ease-luxury), filter 0.3s ease;
+      transform-origin: center;
+      cursor: pointer;
+    }
+    .donut-slice:hover,
+    .donut-slice.highlighted {
+      filter: brightness(1.22) drop-shadow(0 0 10px rgba(255, 255, 255, 0.25));
+    }
+
+    /* SQL Syntax Colors */
+    .sql-kw { color: #D97757; font-weight: 500; }
+    .sql-fn { color: #38BDF8; }
+    .sql-str { color: #10B981; }
+    .sql-num { color: #F59E0B; }
+    .sql-tbl { color: #C4B5FD; }
