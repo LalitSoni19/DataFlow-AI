@@ -7,7 +7,7 @@ import uuid
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from dataflow_ai.api.routes.ai import router as ai_router
 from dataflow_ai.api.routes.analytics import router as analytics_router
@@ -19,35 +19,6 @@ from dataflow_ai.settings import Settings
 from dataflow_ai.utils import sanitize_secret_string
 
 LOGGER = logging.getLogger("dataflow_ai.api")
-
-
-class _LazyState:
-    """Defers warehouse/assistant construction until first request."""
-
-    def __init__(self, settings: Settings) -> None:
-        self._settings = settings
-        self._repository = None
-        self._assistant = None
-
-    @property
-    def settings(self) -> Settings:
-        return self._settings
-
-    @property
-    def repository(self):  # noqa: ANN201
-        if self._repository is None:
-            from dataflow_ai.warehouse.repository import WarehouseRepository
-
-            self._repository = WarehouseRepository(self._settings)
-        return self._repository
-
-    @property
-    def assistant(self):  # noqa: ANN201
-        if self._assistant is None:
-            from dataflow_ai.ai.assistant import AnalyticsAssistant
-
-            self._assistant = AnalyticsAssistant(self._settings, self.repository)
-        return self._assistant
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -123,11 +94,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             headers=headers,
         )
 
-    app.state = _LazyState(settings)  # type: ignore[assignment]
+    app.state.settings = settings
 
     @app.get("/health", tags=["platform"])
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "dataflow-ai-api"}
+
+    @app.get("/favicon.ico", status_code=204, include_in_schema=False)
+    def favicon() -> Response:
+        return Response(status_code=204)
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     def root() -> str:

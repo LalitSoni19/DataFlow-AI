@@ -42,7 +42,7 @@ except ImportError:
     dag_start_date = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 from dataflow_ai.pipeline import PipelineRunner
-from dataflow_ai.ingestion import is_supported_sales_file
+from dataflow_ai.ingestion import CURATED_SOURCE_FILES, is_supported_sales_file
 from dataflow_ai.settings import Settings
 from dataflow_ai.warehouse.repository import WarehouseRepository
 
@@ -69,9 +69,8 @@ def dataflow_ai_sales_pipeline():
         source_dir = Path(os.getenv("DATAFLOW_SOURCE_DIR", str(settings.sample_dir))).resolve()
         if not source_dir.is_dir():
             raise FileNotFoundError(f"Configured DATAFLOW_SOURCE_DIR does not exist: {source_dir}")
-        curated = {"customers.csv", "products.csv", "orders.csv", "order_items.csv", "website_events.json"}
         names = {path.name for path in source_dir.iterdir() if path.is_file()}
-        if not curated.issubset(names) and not any(is_supported_sales_file(path) for path in source_dir.iterdir()):
+        if not names.issuperset(CURATED_SOURCE_FILES) and not any(is_supported_sales_file(path) for path in source_dir.iterdir()):
             raise FileNotFoundError(
                 "No supported sales sources found. Provide either the full curated batch or a CSV/TSV/XLSX/JSON/JSONL sales export."
             )

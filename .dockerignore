@@ -22,3 +22,10 @@ tests
 *.duckdb*
 
 .streamlit/secrets.toml
+
+venv
+.cache
+frontend/node_modules
+frontend/dist
+frontend/.test-*
+sample-sales*.csv

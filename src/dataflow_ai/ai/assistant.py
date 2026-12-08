@@ -33,6 +33,12 @@ _OFF_TOPIC_ANSWER = (
 )
 
 
+_CURRENCY_SCOPE = re.compile(
+    r"\b(?:(?:(?:for|in|across)\s+)?(?:all|each|every|different)\s+currenc(?:y|ies)"
+    r"|(?:by|per)\s+currency|across\s+currencies|currency[ -]wise)\b", re.I
+)
+
+
 class _OffTopicError(Exception):
     """Raised when the LLM determines a question is outside the project data scope."""
 
@@ -68,6 +74,7 @@ class ModelDecision:
     intent: str
     sql: str | None = None
     answer: str | None = None
+    count: int | None = None
 
 
 class AnalyticsAssistant:
@@ -87,29 +94,17 @@ class AnalyticsAssistant:
 
         sources = self.retriever.search(normalized)
         logged_question = redact_pii_text(normalized)
-        metric = normalized.lower().strip(" ?.")
-        if metric in {"gross sales", "what are gross sales", "total discounts", "average order value", "what is average order value"}:
-            flexible = self.repository.active_sales_mode() == "flexible"
-            table = "analytics.flex_sales_reporting" if flexible else "analytics.fact_sales"
-            net = "revenue" if flexible else "net_revenue"
-            if "gross" in metric:
-                expression = "CASE WHEN COUNT(quantity * unit_price) = COUNT(*) THEN SUM(quantity * unit_price) END"
-                label = "gross_sales"
-            elif "discount" in metric:
-                field = "discount" if flexible else "discount_amount"
-                expression = f"CASE WHEN COUNT({field}) = COUNT(*) THEN SUM({field}) END"
-                label = "discounts"
-            else:
-                expression = f"CASE WHEN COUNT(order_id) = COUNT(*) AND COUNT({net}) = COUNT(*) THEN SUM({net}) / NULLIF(COUNT(DISTINCT order_id),0) END"
-                label = "average_order_value"
-            plan = QueryPlan("business_metric", f"SELECT {expression} AS {label} FROM {table}", [])
-            return self._execute_and_respond(plan, normalized, sources, "local_rules", logged_question)
         warning: str | None = None
+
+        if _CURRENCY_SCOPE.search(normalized) and self.repository.active_sales_mode() == "flexible":
+            return self._currency_breakdown(normalized, logged_question, sources)
 
         if self.llm is not None:
             provider = type(self.llm).__name__
             try:
                 decision = self._decision_from_llm(normalized, sources)
+                if decision.intent == "regional_customer_ranking" and decision.count is not None:
+                    return self._rank_customers_by_region(decision.count, normalized, sources, logged_question, provider)
                 if decision.intent == "warehouse_query" and decision.sql:
                     return self._execute_and_respond(
                         QueryPlan("llm", decision.sql, []), normalized, sources, provider, logged_question
@@ -152,11 +147,40 @@ class AnalyticsAssistant:
                 warning = f"LLM query failed, falling back to built-in rules ({clean_err})."
                 logger.warning("LLM routing failed, falling back to local rules: %s", clean_err)
 
+        metric = normalized.lower().strip(" ?.")
+        ranking = re.fullmatch(
+            r"(?:(?:show(?: me)?|list|give me|who are)\s+)?(?:the\s+)?top\s+(?P<count>[1-9]\d{0,2})\s+"
+            r"(?:(?:(?:maximum|highest)\s+)?(?:net\s+)?revenue\s+(?:generated\s+)?by\s+)?"
+            r"customers?\s+(?:by|per|in each)\s+region"
+            r"(?:\s+(?:by\s+(?:net\s+)?revenue))?"
+            r"(?:[,\s]+(?:and\s+)?sort(?:ed)?(?:\s+them)?(?:\s+by\s+(?:net\s+)?revenue)?"
+            r"(?:\s+(?:in\s+)?(?:descending|decreasing|decresing)(?:\s+order)?)?)?",
+            " ".join(metric.split()),
+        )
+        if ranking:
+            count = int(ranking["count"])
+            return self._rank_customers_by_region(count, normalized, sources, logged_question, "local_rules", warning)
+        if metric in {"gross sales", "what are gross sales", "total discounts", "average order value", "what is average order value"}:
+            flexible = self.repository.active_sales_mode() == "flexible"
+            table = "analytics.flex_sales_reporting" if flexible else "analytics.fact_sales"
+            net = "revenue" if flexible else "net_revenue"
+            if "gross" in metric:
+                expression = "CASE WHEN COUNT(quantity * unit_price) = COUNT(*) THEN SUM(quantity * unit_price) END"
+                label = "gross_sales"
+            elif "discount" in metric:
+                field = "discount" if flexible else "discount_amount"
+                expression = f"CASE WHEN COUNT({field}) = COUNT(*) THEN SUM({field}) END"
+                label = "discounts"
+            else:
+                expression = f"CASE WHEN COUNT(order_id) = COUNT(*) AND COUNT({net}) = COUNT(*) THEN SUM({net}) / NULLIF(COUNT(DISTINCT order_id),0) END"
+                label = "average_order_value"
+            plan = QueryPlan("business_metric", f"SELECT {expression} AS {label} FROM {table}", [])
+            return self._execute_and_respond(plan, normalized, sources, "local_rules", logged_question, warning)
         provider = "local_rules"
         plan = self._plan_local_query(normalized)
 
         if plan is None:
-            if not self._is_sales_domain_question(normalized):
+            if not warning and not self._is_sales_domain_question(normalized):
                 return self._respond_without_query(
                     answer=_OFF_TOPIC_ANSWER,
                     status="off_topic",
@@ -170,7 +194,8 @@ class AnalyticsAssistant:
             return self._respond_without_query(
                 answer=(
                     "I need the configured sales AI provider to answer that open-ended sales question. "
-                    "I can still answer KPI overview, top products, revenue by region, and dated month-over-month changes offline."
+                    "Offline I can show a KPI overview, top products, top customers by region, "
+                    "regional revenue, and dated month-over-month changes."
                 ),
                 status="not_supported",
                 provider=provider,
@@ -182,6 +207,84 @@ class AnalyticsAssistant:
             )
 
         return self._execute_and_respond(plan, normalized, sources, provider, logged_question, warning)
+
+    def _currency_breakdown(self, question: str, logged_question: str, sources: list[RetrievedDocument]) -> AssistantResponse:
+        """Sum the mapped net measure across currencies without changing dashboard scope."""
+        text = _CURRENCY_SCOPE.sub(" ", question.lower().replace("_", " ")).strip(" ?.!")
+        parts = re.split(r"\b(?:excluding|exclude|except(?: for)?|without|omitting)\b", text, maxsplit=1)
+        metric_words = set(re.findall(r"[\w]+", parts[0]))
+        allowed = set("please show give me what is are the calculate find sum totals total of net amount amounts sales revenue tell how much was received aggregated combined separately broken down grouped by from split for all each every across different in by per currencies currency wise and after break down breakdown grouped group orders".split())
+        excluded = []
+        if len(parts) == 2:
+            labels = re.sub(r"\b(?:orders?|statuses|status|transactions?|that|were|are|marked|as)\b", "", parts[1])
+            excluded = [s.strip() for s in re.split(r"[,/]|\b(?:or|and)\b", labels) if s.strip()]
+        valid_statuses = all(re.fullmatch(r"[a-z]+(?:[ -][a-z]+)?", s) for s in excluded)
+        if (not metric_words.intersection({"sales", "revenue", "amount", "amounts", "net"})
+                or metric_words - allowed or not valid_statuses or (len(parts) == 2 and not excluded)):
+            return self._respond_without_query(
+                answer="I can total net sales by currency for this upload. Specify any order statuses to exclude, for example “net sales by currency excluding returned orders”.",
+                status="clarification_requested", provider="local_rules", logged_question=logged_question,
+                sources=sources, mode="clarify", data_grounded=False,
+            )
+        statuses = list(dict.fromkeys(excluded))
+        if {"cancelled", "canceled"}.intersection(statuses):
+            statuses = list(dict.fromkeys([*statuses, "cancelled", "canceled"]))
+        parameters = statuses or ["completed", "paid", "fulfilled", "delivered"]
+        operator = "NOT IN" if excluded else "IN"
+        placeholders = ", ".join("?" for _ in parameters)
+        sql = f"""WITH scoped AS (
+            SELECT currency_code, net_revenue,
+                   lower(trim(coalesce(status, 'unknown'))) {operator} ({placeholders}) AS included
+            FROM analytics.flex_sales_classified
+        )
+        SELECT currency_code,
+               CASE WHEN count(*) FILTER (WHERE included) = 0 THEN 0
+                    ELSE round(sum(net_revenue) FILTER (WHERE included), 2) END AS net_total
+        FROM scoped GROUP BY currency_code ORDER BY currency_code"""
+        rows = self.repository.fetch_all(sql, parameters)
+        basis = ("Excluded order statuses: " + ", ".join(excluded) if excluded else
+                 "Included order statuses: completed, paid, fulfilled, delivered")
+        amounts = [f"{r['currency_code']} {r['net_total']:,.2f}" if r["net_total"] is not None
+                   else f"{r['currency_code']} (no reported amount)" for r in rows]
+        answer = (basis + ".\n" + "\n".join(amounts)) if rows else "No currency totals are available for this upload."
+        request_id = self.repository.audit_ai_query(question=logged_question, generated_sql=sql,
+                            execution_status="completed", provider="local_rules", row_count=len(rows))
+        return AssistantResponse(answer, sql, parameters, rows, [s.source for s in sources], "local_rules", request_id)
+
+    def _rank_customers_by_region(
+        self, count: int, question: str, sources: list[RetrievedDocument], logged_question: str,
+        provider: str, warning: str | None = None,
+    ) -> AssistantResponse:
+        if self.repository.active_sales_mode() == "flexible":
+            mapping = (self.repository.flexible_sales_profile() or {}).get("semantic_mapping", {})
+            if missing := [field for field in ("customer", "region") if field not in mapping]:
+                return self._respond_without_query(
+                    answer=f"To rank customers within each region, the sales upload needs a {' and '.join(missing)} field.",
+                    status="clarification_requested", provider=provider, logged_question=logged_question,
+                    sources=sources, mode="clarify", data_grounded=False, warning=warning,
+                )
+            totals = """SELECT region, customer_name, SUM(revenue) AS revenue
+                        FROM analytics.flex_sales_reporting
+                        WHERE revenue IS NOT NULL
+                        GROUP BY region, customer_id, customer_name
+                        HAVING COUNT(DISTINCT NULLIF(customer_id, 'Unknown')) > 0"""
+        else:
+            totals = """SELECT f.region, c.customer_name, SUM(f.net_revenue) AS revenue
+                        FROM analytics.fact_sales AS f
+                        JOIN analytics.dim_customer AS c ON c.customer_id = f.customer_id
+                        GROUP BY f.region, f.customer_id, c.customer_name"""
+        plan = QueryPlan(
+            "regional_customer_ranking",
+            f"""WITH totals AS ({totals}), ranked AS (
+                    SELECT region, customer_name, revenue, ROW_NUMBER() OVER (
+                        PARTITION BY region ORDER BY revenue DESC, customer_name
+                    ) AS customer_rank FROM totals
+                )
+                SELECT region, customer_rank, customer_name, revenue FROM ranked
+                WHERE customer_rank <= ? ORDER BY region, customer_rank""",
+            [count],
+        )
+        return self._execute_and_respond(plan, question, sources, provider, logged_question, warning)
 
     def _respond_without_query(
         self,
@@ -275,7 +378,8 @@ class AnalyticsAssistant:
                 error_message=clean_error[:2_000],
             )
             return AssistantResponse(
-                answer="I could not safely execute that analytical query.",
+                answer="I could not complete this calculation. Check which fields are available or ask for a simpler breakdown.",
+                data_grounded=False,
                 sql=plan.sql,
                 parameters=plan.parameters,
                 rows=[],
@@ -319,10 +423,11 @@ class AnalyticsAssistant:
             user_prompt += f"\n\nRelevant business definitions:\n{context}"
 
         response = self.llm.complete(system, user_prompt)
-        decision = _parse_model_decision(response)
-        if decision.intent == "warehouse_query" and not decision.sql:
-            raise LLMError("The AI marked this as a data query but did not return SQL.")
-        return decision
+        try:
+            return _parse_model_decision(response)
+        except LLMError:
+            retry = user_prompt + "\nReturn one valid JSON decision with every required field for its intent."
+            return _parse_model_decision(self.llm.complete(system, retry))
 
     def _repair_sql(self, question: str, sql: str, safe_error: str) -> str | None:
         """Make at most one schema-constrained repair of rejected model SQL."""
@@ -360,7 +465,7 @@ class AnalyticsAssistant:
         """Synthesize a business insight from query results, with rule-based fallback."""
 
         rule_based = self._explain(plan.kind, rows)
-        if self.llm is None or not self.settings.ai_synthesize_insights:
+        if plan.kind == "regional_customer_ranking" or self.llm is None or not self.settings.ai_synthesize_insights:
             return rule_based
 
         if not rows:
@@ -383,7 +488,7 @@ class AnalyticsAssistant:
             curr_code = self.repository.active_currency_code()
             insight_prompt = build_insight_system_prompt(curr_sym, curr_code)
             insight = self.llm.complete(insight_prompt, user_prompt)
-            return insight.strip()
+            return insight.strip() or rule_based
         except LLMError:
             logger.warning("LLM insight synthesis failed, using rule-based explanation.")
             return rule_based
@@ -453,7 +558,7 @@ class AnalyticsAssistant:
                    GROUP BY region ORDER BY revenue_change ASC""",
                 [current_start, next_start, previous_start, current_start, current_start, next_start, previous_start, current_start, previous_start, next_start],
             )
-        cust_match = re.search(r"customer\s+(?:id\s*)?(?:=|is|:)?\s*([a-zA-Z0-9_-]+)", lower)
+        cust_match = re.fullmatch(r"(?:show(?: me)?\s+)?customer\s+(?:id\s*)?(?:=|is|:)?\s*([a-zA-Z0-9_-]+)", lower)
         if cust_match:
             cust_val = cust_match.group(1).strip()
             return QueryPlan(
@@ -470,7 +575,7 @@ class AnalyticsAssistant:
                    LIMIT 25""",
                 [cust_val, cust_val],
             )
-        ord_match = re.search(r"order\s+(?:id\s*)?(?:=|is|:)?\s*([a-zA-Z0-9_-]+)", lower)
+        ord_match = re.fullmatch(r"(?:show(?: me)?\s+)?order\s+(?:id\s*)?(?:=|is|:)?\s*([a-zA-Z0-9_-]+)", lower)
         if ord_match:
             ord_val = ord_match.group(1).strip()
             return QueryPlan(
@@ -523,7 +628,7 @@ class AnalyticsAssistant:
                     previous_start, next_start,
                 ],
             )
-        cust_match = re.search(r"customer\s+(?:id\s*)?(?:=|is|:)?\s*([a-zA-Z0-9_-]+)", lower)
+        cust_match = re.fullmatch(r"(?:show(?: me)?\s+)?customer\s+(?:id\s*)?(?:=|is|:)?\s*([a-zA-Z0-9_-]+)", lower)
         if cust_match:
             cust_val = cust_match.group(1).strip()
             return QueryPlan(
@@ -536,7 +641,7 @@ class AnalyticsAssistant:
                    LIMIT 25""",
                 [cust_val],
             )
-        ord_match = re.search(r"order\s+(?:id\s*)?(?:=|is|:)?\s*([a-zA-Z0-9_-]+)", lower)
+        ord_match = re.fullmatch(r"(?:show(?: me)?\s+)?order\s+(?:id\s*)?(?:=|is|:)?\s*([a-zA-Z0-9_-]+)", lower)
         if ord_match:
             ord_val = ord_match.group(1).strip()
             return QueryPlan(
@@ -550,8 +655,28 @@ class AnalyticsAssistant:
         return None
 
     def _explain(self, kind: str, rows: list[dict[str, Any]]) -> str:
+        if kind == "regional_customer_ranking":
+            if not rows:
+                return "No customers with reported revenue were found for this ranking."
+            answer = "Customers are ranked within each region by total net revenue, highest first."
+            first = rows[0]
+            if first.get("customer_name"):
+                symbol = self.repository.active_currency_symbol()
+                answer += f" In {first['region']}, {first['customer_name']} leads with {symbol}{first['revenue']:,.2f}."
+            elif "customer_name" not in first:
+                answer += " Customer names are hidden for this upload."
+            if len(rows) == self.executor.maximum_rows:
+                answer += f" Showing the first {len(rows)} rows."
+            return answer
         if not rows:
-            return "The approved warehouse query returned no rows for that question."
+            return "No sales records matched this query in the active dataset. Check the date range, filters, and reporting currency."
+        if kind in {"llm", "llm_repaired"}:
+            first = rows[0]
+            values = ", ".join(
+                f"{field.replace('_', ' ')}: {value if value is not None else 'unavailable'}"
+                for field, value in first.items()
+            )
+            return values if len(rows) == 1 else f"First result — {values}. See all {len(rows)} returned rows below."
         curr_sym = self.repository.active_currency_symbol()
         if kind == "business_metric":
             label, amount = next(iter(rows[0].items()))
@@ -635,12 +760,19 @@ def _parse_json_object(raw: str) -> dict[str, Any]:
 def _parse_model_decision(raw: str) -> ModelDecision:
     payload = _parse_json_object(raw)
     intent = str(payload.get("intent", "")).strip().lower()
+    if intent == "regional_customer_ranking":
+        count = payload.get("count")
+        if type(count) is not int or not 1 <= count <= 200:
+            raise LLMError("The AI returned an invalid ranking count.")
+        return ModelDecision(intent=intent, count=count)
     if intent not in {"warehouse_query", "sales_guidance", "clarify", "out_of_scope"}:
         raise LLMError("The AI returned an unsupported request intent.")
     sql = payload.get("sql")
     answer = payload.get("answer")
     if sql is not None and (not isinstance(sql, str) or len(sql) > 12_000):
         raise LLMError("The AI returned an invalid SQL field.")
+    if intent == "warehouse_query" and not (sql and sql.strip()):
+        raise LLMError("The AI marked this as a data query but did not return SQL.")
     if answer is not None and (not isinstance(answer, str) or len(answer) > 4_000):
         raise LLMError("The AI returned an invalid answer field.")
     return ModelDecision(intent=intent, sql=sql.strip() if isinstance(sql, str) else None, answer=answer.strip() if isinstance(answer, str) else None)

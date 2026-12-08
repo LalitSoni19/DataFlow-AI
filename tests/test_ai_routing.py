@@ -50,6 +50,32 @@ def test_bad_model_sql_gets_one_safe_repair_attempt(tmp_path: Path) -> None:
     assert mock_llm.complete.call_count == 2
 
 
+def test_malformed_decision_is_retried_before_offline_routing(tmp_path: Path) -> None:
+    assistant = AnalyticsAssistant(Settings.from_environment(tmp_path))
+    model = MagicMock()
+    model.complete.side_effect = [
+        '{"intent":"warehouse_query","sql":null}',
+        '{"intent":"clarify","answer":"Which sales channels should I compare?"}',
+    ]
+    with patch.object(assistant, "llm", model):
+        response = assistant.ask("which channel was better?")
+    assert model.complete.call_count == 2
+    assert response.mode == "clarify" and response.provider != "local_rules"
+    assert response.answer == "Which sales channels should I compare?"
+
+
+def test_outage_does_not_turn_by_into_a_customer_name(tmp_path: Path) -> None:
+    from dataflow_ai.ai.llm_client import LLMError
+
+    assistant = AnalyticsAssistant(Settings.from_environment(tmp_path))
+    model = MagicMock()
+    model.complete.side_effect = LLMError("provider unavailable")
+    with patch.object(assistant, "llm", model):
+        response = assistant.ask("compare revenue per customer by sales channel")
+    assert response.warning and response.provider == "local_rules"
+    assert not response.data_grounded and response.sql is None
+
+
 def test_parse_json_object_handles_markdown_and_prose() -> None:
     from dataflow_ai.ai.assistant import _parse_json_object
 

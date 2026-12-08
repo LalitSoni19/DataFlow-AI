@@ -588,8 +588,8 @@ class WarehouseRepository:
         return self.fetch_all("""
             SELECT currency_code, count(*) AS received, count(revenue) AS with_revenue,
                    round(100.0 * count(revenue) / count(*), 1) AS revenue_coverage_pct,
-                   count(*) FILTER (WHERE lower(trim(status)) IN ('completed','paid','fulfilled')) AS recognized,
-                   sum(revenue) FILTER (WHERE lower(trim(status)) IN ('completed','paid','fulfilled')) AS net_revenue
+                   count(*) FILTER (WHERE lower(trim(status)) IN ('completed','paid','fulfilled','delivered')) AS recognized,
+                   sum(revenue) FILTER (WHERE lower(trim(status)) IN ('completed','paid','fulfilled','delivered')) AS net_revenue
             FROM analytics.flex_sales_classified GROUP BY currency_code ORDER BY currency_code
         """)
 
@@ -749,9 +749,9 @@ class WarehouseRepository:
                 """
                 WITH monthly AS (
                     SELECT STRFTIME(sales_date, '%Y-%m') AS year_month,
-                           COALESCE(SUM(revenue), 0)::DOUBLE AS revenue,
-                           COUNT(DISTINCT order_id)::BIGINT AS orders,
-                           COUNT(DISTINCT NULLIF(customer, 'Unknown'))::BIGINT AS customers
+                           SUM(revenue)::DOUBLE AS revenue,
+                           NULLIF(COUNT(DISTINCT order_id), 0)::BIGINT AS orders,
+                           NULLIF(COUNT(DISTINCT NULLIF(customer, 'Unknown')), 0)::BIGINT AS customers
                     FROM analytics.flex_sales_reporting
                     WHERE sales_date IS NOT NULL
                     GROUP BY 1
@@ -787,7 +787,7 @@ class WarehouseRepository:
             return self.fetch_all(
                 """
                 SELECT COALESCE(category, 'Unspecified') AS category,
-                       COALESCE(SUM(revenue), 0)::DOUBLE AS revenue,
+                       SUM(revenue)::DOUBLE AS revenue,
                        SUM(quantity)::DOUBLE AS units_sold,
                        COUNT(DISTINCT order_id)::BIGINT AS orders
                 FROM analytics.flex_sales_reporting

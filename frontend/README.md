@@ -6,7 +6,11 @@ From the repository root on Windows, start the local studio with the project env
 .\venv\Scripts\python.exe scripts\run_studio.py
 ```
 
-Open http://127.0.0.1:8011/studio/. Import a sales file, review the mapping, publish, then open SQL Workspace or AI Analyst. This preview uses per-browser, temporary DuckDB workspaces and the offline assistant. Stopping the process clears preview data. The existing Streamlit app starts separately.
+Open http://127.0.0.1:8011/studio/. Import a sales file, review the mapping, publish, then open SQL Workspace or AI Analyst. The studio uses temporary DuckDB workspaces per browser. The assistant uses the project's configured AI provider for open-ended questions. Start with `--offline` to use only built-in warehouse queries. Stopping the process clears preview data. The existing Streamlit app starts separately.
+
+## Source layout
+
+Both entries mount the workspace through `src/studio.js`, which owns navigation, the selected currency and the current dataset. The hosted React entry handles sign-in in `src/main.tsx`. Page rendering and interactions live in `src/views/`. Shared controls, charts and HTTP requests live in `src/ui.js`, `src/charts.js` and `src/api.js`.
 
 ## Verify
 
@@ -20,7 +24,7 @@ The browser check uses Playwright and Microsoft Edge. On Linux CI, set `STUDIO_B
 
 ## Hosted preview
 
-Build the frontend from this directory with `npm install` and `npm run build`. Publish `dist/` as static assets. The hosted entry uses OIDC Authorization Code with PKCE. The local entry exercises the same studio UI using a session cookie.
+Build the frontend from this directory with `npm ci` and `npm run build`. The build uses the WebAssembly distribution of Rollup for compatibility with Windows Application Control. Publish `dist/` as static assets. The hosted entry uses OIDC Authorization Code with PKCE. The local entry exercises the same studio UI using a session cookie.
 
 | Location | Configuration |
 | --- | --- |

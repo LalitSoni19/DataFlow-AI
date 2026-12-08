@@ -110,3 +110,21 @@ def test_xlsx_sales_export_with_blank_leading_rows(tmp_path: Path) -> None:
     imported = load_flexible_sales_files([source])
     assert imported.canonical_rows[0]["revenue"] == 450.0
 
+
+
+def test_custom_headers_currency_totals_and_restore(tmp_path):
+    source = tmp_path / "custom.csv"
+    source.write_text(
+        "orderTimestamp,orderState,unitRate,unitsSold,Tender,Billed,extra\n"
+        "2025-01-03,Delivered,12,2,EUR,20,note\n"
+        "2025-01-04,Cancelled,12,2,EUR,24,note\n"
+        "2025-02-03,Delivered,12,2,USD,19,note\n"
+    )
+    settings = Settings.from_environment(tmp_path)
+    runner = PipelineRunner(settings)
+    summary = runner.run_flexible_sales_files([source], overrides={"currency": "Tender", "revenue": "Billed"})
+    runner.restore_run(summary.run_id)
+    for code, expected, month in [("EUR", 20, "2025-01"), ("USD", 19, "2025-02")]:
+        repo = WarehouseRepository(settings, code)
+        assert repo.kpi_overview()["total_revenue"] == expected
+        assert repo.monthly_trend()[0]["year_month"] == month

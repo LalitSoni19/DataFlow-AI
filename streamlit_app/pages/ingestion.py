@@ -21,7 +21,7 @@ import uuid
 
 import streamlit as st
 
-from dataflow_ai.ingestion import ApiIngestor, RawDataLake
+from dataflow_ai.ingestion import CURATED_SOURCE_FILES, ApiIngestor, RawDataLake
 from dataflow_ai.pipeline import PipelineRunner
 from streamlit_app.visibility import private_column, public_text
 
@@ -34,7 +34,7 @@ page_heading("Import data", "Upload sales files or connect a JSON API to bring d
 
 from collections import Counter
 import tempfile
-from dataflow_ai.ingestion.flexible_sales import load_flexible_sales_files
+from dataflow_ai.ingestion.flexible_sales import SUPPORTED_SALES_EXTENSIONS, load_flexible_sales_files
 
 settings = get_settings()
 runner = PipelineRunner(settings)
@@ -42,8 +42,7 @@ file_tab, api_tab, history_tab = st.tabs(["Upload files", "Connect API", "Import
 
 
 def preview(paths):
-    curated = {"customers.csv", "products.csv", "orders.csv", "order_items.csv", "website_events.json"}
-    if curated <= {p.name for p in paths}:
+    if set(CURATED_SOURCE_FILES).issubset(p.name for p in paths):
         return {"Model": "Curated completed order lines", "Sources": sorted(p.name for p in paths)}
     imported = load_flexible_sales_files(paths)
     rows = imported.canonical_rows
@@ -54,7 +53,7 @@ def preview(paths):
 
 
 with file_tab:
-    uploaded = st.file_uploader("Select sales exports", type=["csv", "tsv", "xlsx", "json", "jsonl"],
+    uploaded = st.file_uploader("Select sales exports", type=sorted(ext.lstrip(".") for ext in SUPPORTED_SALES_EXTENSIONS),
                                 accept_multiple_files=True)
     if uploaded:
         signature = tuple((file.name, file.file_id) for file in uploaded)

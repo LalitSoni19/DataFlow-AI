@@ -141,7 +141,7 @@ FROM analytics.flex_sales;
 
 CREATE OR REPLACE VIEW analytics.flex_sales_reporting AS
 SELECT * FROM analytics.flex_sales_classified
-WHERE lower(trim(status)) IN ('completed', 'paid', 'fulfilled')
+WHERE lower(trim(status)) IN ('completed', 'paid', 'fulfilled', 'delivered')
 AND currency_code = coalesce(getvariable('report_currency')::VARCHAR,
     (SELECT min(currency_code) FROM analytics.flex_sales_classified));
 

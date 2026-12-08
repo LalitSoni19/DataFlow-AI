@@ -119,3 +119,20 @@ def test_non_object_records_counted_and_quarantined(tmp_path, suffix):
     assert (result.ingested_rows, result.accepted_rows, result.rejected_rows, result.quality_score) == (4, 1, 3, 25)
     quarantine = settings.quarantine_dir / result.run_id / "flexible_sales.jsonl"
     assert [json.loads(line)["value"] for line in quarantine.read_text().splitlines()] == records[1:]
+
+
+def test_currency_breakdown_overrides_selector_and_recognition_filter(tmp_path):
+    settings = Settings.from_environment(tmp_path)
+    source = tmp_path / "export.csv"
+    source.write_text("currency_code,net_total,order_state\n"
+                      "INR,10.10,Delivered\nINR,0.20,Processing\n"
+                      "AED,70,Shipped\nAED,100,Returned\n"
+                      "NZD,85,Canceled\nNZD,15,CANCELLED\n")
+    PipelineRunner(settings).run_flexible_sales_files([source])
+    ai = AnalyticsAssistant(settings, WarehouseRepository(settings, "INR"))
+    response = ai.ask("Sum of net total for all currencies, after excluding cancelled or returned orders.")
+    assert response.rows == [{"currency_code": "AED", "net_total": 70},
+                             {"currency_code": "INR", "net_total": 10.30},
+                             {"currency_code": "NZD", "net_total": 0}]
+    assert "INR 10.30" in response.answer
+    assert ai.repository.kpi_overview()["total_revenue"] == 10.10

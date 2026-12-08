@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-from dataclasses import replace
 import hashlib
 import json
 import logging
@@ -16,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from dataflow_ai.ingestion import (
+    CURATED_SOURCE_FILES,
     CsvIngestor,
     JsonIngestor,
     RawDataLake,
@@ -26,7 +26,7 @@ from dataflow_ai.models import DatasetQualityResult, PipelineRunSummary
 from dataflow_ai.processing import clean_records, validate_source_records
 from dataflow_ai.sample_data import generate_sample_data
 from dataflow_ai.settings import Settings
-from dataflow_ai.utils import atomic_write_json, sanitize_secret_string, sha256_file, write_json_lines
+from dataflow_ai.utils import atomic_write_json, resolved_storage_path, sanitize_secret_string, sha256_file, write_json_lines
 from dataflow_ai.warehouse.repository import WarehouseRepository
 
 LOGGER = logging.getLogger(__name__)
@@ -39,8 +39,7 @@ class PipelineRunner:
         self._scratch = None
         if settings.is_cloud_database:
             self._scratch = tempfile.TemporaryDirectory(prefix="dataflow-import-")
-            settings = replace(settings.with_data_root(Path(self._scratch.name)),
-                               database_url=settings.database_url, motherduck_token=settings.motherduck_token)
+            settings = settings.with_data_root(Path(self._scratch.name))
         self.settings = settings
         self.repository = WarehouseRepository(settings)
         self.lake = RawDataLake(settings.raw_dir)
@@ -95,30 +94,28 @@ class PipelineRunner:
                         if Path(name).name != name or hashlib.sha256(content).hexdigest() != digest:
                             raise ValueError("Cloud archive failed integrity verification.")
                         (Path(tmp) / name).write_bytes(content)
-                return self.run_from_sources(Path(tmp))
+                    profile = conn.execute("SELECT content FROM governance.import_artifacts WHERE run_id=? AND kind='processed' AND filename='sales-import-profile.json'", [run_id]).fetchone()
+                overrides = json.loads(profile[0]).get("overrides") if profile else None
+                return self.run_from_sources(Path(tmp), overrides=overrides)
         manifest = self.settings.processed_dir / f"run-{run_id}.json"
         summary = json.loads(manifest.read_text(encoding="utf8"))
         if summary.get("status") != "completed" or summary.get("run_id") != run_id:
             raise ValueError("Only completed imports can be restored.")
         with tempfile.TemporaryDirectory() as tmp:
             for asset in summary["receipts"]:
-                path = Path(asset["storage_path"]).resolve()
-                if not path.is_relative_to(self.settings.raw_dir.resolve()) or sha256_file(path) != asset["sha256"]:
+                path = resolved_storage_path(Path(asset["storage_path"]))
+                if not path.is_relative_to(resolved_storage_path(self.settings.raw_dir)) or sha256_file(path) != asset["sha256"]:
                     raise ValueError("Archived source failed integrity verification.")
                 shutil.copyfile(path, Path(tmp) / path.name)
-            return self.run_from_sources(Path(tmp))
+            profile = self.settings.processed_dir / run_id / "sales-import-profile.json"
+            overrides = json.loads(profile.read_text(encoding="utf8")).get("overrides") if profile.exists() else None
+            return self.run_from_sources(Path(tmp), overrides=overrides)
 
-    def run_from_sources(self, source_dir: Path) -> PipelineRunSummary:
+    def run_from_sources(self, source_dir: Path, *, overrides: dict[str, str] | None = None) -> PipelineRunSummary:
         """Ingest, validate, and load files from a source directory into the warehouse."""
 
         source_dir = source_dir.resolve()
-        required_sources = {
-            "customers": source_dir / "customers.csv",
-            "products": source_dir / "products.csv",
-            "orders": source_dir / "orders.csv",
-            "order_items": source_dir / "order_items.csv",
-            "website_events": source_dir / "website_events.json",
-        }
+        required_sources = {Path(name).stem: source_dir / name for name in CURATED_SOURCE_FILES}
         missing = [str(path) for path in required_sources.values() if not path.is_file()]
         if missing:
             flexible_paths = sorted(
@@ -126,7 +123,7 @@ class PipelineRunner:
                 key=lambda path: path.name.lower(),
             ) if source_dir.is_dir() else []
             if flexible_paths:
-                return self.run_flexible_sales_files(flexible_paths)
+                return self.run_flexible_sales_files(flexible_paths, overrides=overrides)
             raise FileNotFoundError("Required source files are missing: " + ", ".join(missing))
 
         self.settings.ensure_directories()
@@ -145,9 +142,9 @@ class PipelineRunner:
                 receipts.append(self.json_ingestor.ingest(api_snapshot, "campaigns_api_snapshot", run_id))
 
             records_by_dataset = {
-                dataset: clean_records(self._read_records(Path(receipt.storage_path)))
-                for dataset, receipt in ((receipt.dataset, receipt) for receipt in receipts)
-                if dataset in required_sources
+                receipt.dataset: clean_records(self._read_records(Path(receipt.storage_path)))
+                for receipt in receipts
+                if receipt.dataset in required_sources
             }
             quality_results = validate_source_records(records_by_dataset)
             self._persist_quality_outputs(run_id, quality_results)
@@ -203,11 +200,11 @@ class PipelineRunner:
             LOGGER.exception("Pipeline run %s failed", run_id)
             raise
 
-    def run_flexible_sales_files(self, source_paths: list[Path]) -> PipelineRunSummary:
+    def run_flexible_sales_files(self, source_paths: list[Path], *, overrides: dict[str, str] | None = None) -> PipelineRunSummary:
         """Load arbitrary sales exports into the raw lake and warehouse tables."""
 
         resolved_paths = [Path(path).resolve() for path in source_paths]
-        sales_import = load_flexible_sales_files(resolved_paths)
+        sales_import = load_flexible_sales_files(resolved_paths, overrides=overrides)
         self.settings.ensure_directories()
         run_id = str(uuid.uuid4())
         started_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -230,7 +227,7 @@ class PipelineRunner:
                 )
             if sales_import.rejected_records:
                 write_json_lines(self.settings.quarantine_dir / run_id / "flexible_sales.jsonl", sales_import.rejected_records)
-            self._persist_flexible_sales_profile(run_id, sales_import.profile.to_dict())
+            self._persist_flexible_sales_profile(run_id, {**sales_import.profile.to_dict(), "overrides": overrides or {}})
             self._archive_cloud_sources(receipts)
             self.repository.load_flexible_sales(sales_import, run_id)
             finished_at = datetime.now(timezone.utc).replace(tzinfo=None)

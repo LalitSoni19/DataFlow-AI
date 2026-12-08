@@ -53,3 +53,20 @@
     border-inline-start: 3px solid #E8C978;
 }
 button[kind="primary"] { color: #141109; }
+.st-key-sales_question textarea {
+    color: #F4DEA6;
+    background-color: #262118;
+    font-size: .95rem;
+}
+.st-key-sales_answer {
+    padding: 1rem 1.25rem;
+    background-color: #12201C;
+    border-inline-start: 3px solid #81C9AE;
+    border-radius: .5rem;
+}
+[data-testid="stMain"] .st-key-sales_answer h3 { color: #A4DECA; }
+.st-key-sales_answer p {
+    color: #EFF8F4;
+    font-size: 1.125rem;
+    line-height: 1.6;
+}

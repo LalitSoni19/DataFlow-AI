@@ -25,7 +25,7 @@ DataFlow AI turns sales files into a queryable warehouse with import history, da
 
 | Step | What you do | What the platform provides |
 | --- | --- | --- |
-| **Import** | Upload CSV, TSV, XLSX, JSON, or JSONL files, or fetch an HTTPS JSON endpoint. | A preview of detected fields, row counts, currencies, and mapping warnings. |
+| **Import** | Upload CSV, TSV, XLSX, JSON, JSONL, or Parquet files, or fetch an HTTPS JSON endpoint. | A preview of detected fields, row counts, currencies, and mapping warnings. |
 | **Review & publish** | Confirm the preview and publish the import. | Source receipts, checksums, quality results, and a versioned import history. |
 | **Explore** | Open sales metrics, browse tables, or run analytical SQL. | Revenue trends, product performance, currency coverage, and CSV exports. |
 | **Ask & report** | Ask a sales question or generate a monthly report. | Guarded SQL execution, query results, and downloadable reporting output. |
@@ -105,6 +105,8 @@ python -m streamlit run streamlit_app/app.py
 ```
 
 Open [localhost:8501](http://localhost:8501). Choose **Build Sample Warehouse**, or open **Import data**, upload a sales file, select **Preview import**, and then **Publish reviewed files**.
+
+For the browser-based Studio, run `python scripts/run_studio.py` and open [localhost:8011/studio/](http://127.0.0.1:8011/studio/). The [Studio guide](frontend/README.md) covers the local preview and hosted frontend.
 
 ### Run the pipeline and API
 

@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from dataflow_ai.models import IngestionReceipt
-from dataflow_ai.utils import atomic_write_json, safe_name, sha256_file
+from dataflow_ai.utils import atomic_write_json, resolved_storage_path, safe_name, sha256_file
 
 
 class RawDataLake:
     """Stores incoming raw source files partitioned by date and run ID."""
 
     def __init__(self, root: Path) -> None:
-        self.root = root
+        self.root = resolved_storage_path(root)
 
     def store_file(
         self,

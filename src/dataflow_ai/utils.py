@@ -13,6 +13,19 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
+def resolved_storage_path(path: Path) -> Path:
+    """Resolve aliases and allow nested receipts beyond Windows' legacy path limit."""
+    absolute = path.resolve()
+    if os.name != "nt":
+        return absolute
+    windows_path = absolute.as_posix()
+    if windows_path.startswith("//?/"):
+        return absolute
+    if windows_path.startswith("//"):
+        return Path("//?/UNC/" + windows_path[2:])
+    return Path("//?/" + windows_path)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:

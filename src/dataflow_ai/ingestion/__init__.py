@@ -13,7 +13,10 @@ from dataflow_ai.ingestion.flexible_sales import (
 from dataflow_ai.ingestion.json_loader import JsonIngestor
 from dataflow_ai.ingestion.raw_store import RawDataLake
 
+CURATED_SOURCE_FILES = ("customers.csv", "products.csv", "orders.csv", "order_items.csv", "website_events.json")
+
 __all__ = [
+    "CURATED_SOURCE_FILES",
     "ApiIngestor",
     "CsvIngestor",
     "FlexibleSalesImport",

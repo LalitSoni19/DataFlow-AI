@@ -93,6 +93,9 @@ data/temp/*
 !data/temp/.gitkeep
 data/uploads/*
 !data/uploads/.gitkeep
+/data/workspaces/
+/data/reviews/
+/data/test_tmp_*/
 data/test_tmp/*
 !data/test_tmp/.gitkeep
 data/sample/*.csv
@@ -134,4 +137,6 @@ desktop.ini
 
 # --- Local project notes ---
 /PROJECT_STATUS.md
-/data/test_tmp_studio_*/
+# Local sales exports used for manual verification
+/sample-sales.csv
+/sample-sales-5000.csv

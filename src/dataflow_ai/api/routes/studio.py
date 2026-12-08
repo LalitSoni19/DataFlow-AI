@@ -1,28 +1,29 @@
 """Workspace-scoped adapters for the browser dashboard."""
 from __future__ import annotations
 
+import json
 import shutil
 import time
 import os
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from dataflow_ai.ai.sql_guard import SafeSQLExecutor
 from dataflow_ai.api.routes.auth import require_role
-from dataflow_ai.ingestion.flexible_sales import SUPPORTED_SALES_EXTENSIONS, load_flexible_sales_files
+from dataflow_ai.ingestion.flexible_sales import SUPPORTED_SALES_EXTENSIONS, SalesImportError, load_flexible_sales_files
 from dataflow_ai.query_templates import query_templates
 from dataflow_ai.pipeline import PipelineRunner
-from dataflow_ai.ingestion import ApiIngestor, RawDataLake
+from dataflow_ai.ingestion import CURATED_SOURCE_FILES, ApiIngestor, RawDataLake
 from dataflow_ai.visibility import DisplayPolicy, private_column, public_text
 from dataflow_ai.warehouse.repository import WarehouseRepository
 
 router = APIRouter(prefix="/api/studio", dependencies=[Depends(require_role("admin", "analyst"))])
-CURATED = {"customers.csv", "products.csv", "orders.csv", "order_items.csv", "website_events.json"}
 MAX_FILE = 50 * 1024 * 1024
 
 
@@ -67,10 +68,14 @@ class RemoteSource(BaseModel):
 
 @router.post("/preview-url")
 def preview_url(payload: RemoteSource, request: Request):
-    settings = scope(request)
-    url = urlsplit(payload.url)
+    scope(request)
+    try:
+        url = urlsplit(payload.url)
+        port = url.port
+    except ValueError as error:
+        raise HTTPException(422, "Enter a valid HTTPS source URL.") from error
     allowed = {s.strip().lower() for s in os.getenv("DATAFLOW_STUDIO_SOURCE_HOSTS", "").split(",")}
-    if url.scheme != "https" or url.username or url.password or url.port not in (None, 443) or url.hostname not in allowed:
+    if url.scheme != "https" or url.username or url.password or port not in (None, 443) or url.hostname not in allowed:
         raise HTTPException(422, "Choose an HTTPS source host configured for this workspace.")
     with TemporaryDirectory() as directory:
         try:
@@ -102,7 +107,7 @@ def sample(request: Request):
 
 
 @router.post("/preview")
-def preview(request: Request, files: list[UploadFile] = File(...)):
+def preview(request: Request, files: list[UploadFile] = File(...), mapping: Annotated[str | None, Form(max_length=4096)] = None):
     if not 1 <= len(files) <= 10:
         raise HTTPException(422, "Choose one to ten files.")
     root = scope(request).data_dir / "reviews"
@@ -132,12 +137,22 @@ def preview(request: Request, files: list[UploadFile] = File(...)):
                         raise ValueError("Import exceeds the size limit.")
                     out.write(chunk)
             paths.append(path)
-        if CURATED <= {p.name for p in paths}:
+        if set(CURATED_SOURCE_FILES).issubset(p.name for p in paths):
             return {"ticket": ticket, "model": "Curated order lines", "files": len(paths)}
-        profile = load_flexible_sales_files(paths).profile
+        overrides = json.loads(mapping) if mapping else {}
+        if not isinstance(overrides, dict):
+            raise SalesImportError("Column mapping must specify header names.")
+        profile = load_flexible_sales_files(paths, overrides=overrides).profile
+        if overrides:
+            (folder / ".column-map").write_text(json.dumps(overrides), encoding="utf8")
         return {"ticket": ticket, "model": "Sales export", "rows": profile.row_count,
                 "rejected": profile.rejected_row_count, "warnings": len(profile.warnings),
+                "notes": [public_text(note) for note in profile.warnings],
+                "revenue_source": profile.semantic_mapping.get("revenue"),
                 "mapping": {k: public_text(v) for k,v in profile.semantic_mapping.items() if v and not private_column(v)}}
+    except SalesImportError as error:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise HTTPException(422, public_text(str(error))) from error
     except Exception as error:
         shutil.rmtree(folder, ignore_errors=True)
         raise HTTPException(422, "Unable to preview these files. Check format, size and unique names.") from error
@@ -155,7 +170,9 @@ def publish(ticket: UUID, request: Request):
     except (FileNotFoundError, FileExistsError) as error:
         raise HTTPException(409, "Preview unavailable or already published.") from error
     try:
-        summary = PipelineRunner(settings).run_from_sources(active)
+        mapping = active / ".column-map"
+        overrides = json.loads(mapping.read_text(encoding="utf8")) if mapping.exists() else None
+        summary = PipelineRunner(settings).run_from_sources(active, overrides=overrides)
         return {"status": summary.status, "accepted": summary.accepted_rows, "rejected": summary.rejected_rows}
     finally:
         shutil.rmtree(active, ignore_errors=True)

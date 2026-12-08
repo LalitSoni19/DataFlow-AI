@@ -21,14 +21,14 @@ _IDENTIFIER_PATTERN = re.compile(r"[^a-z0-9]+")
 SEMANTIC_ALIASES: dict[str, tuple[str, ...]] = {
     "sales_date": (
         "order_date", "invoice_date", "sale_date", "sales_date", "transaction_date",
-        "purchase_date", "date", "created_at",
+        "purchase_date", *(f"{kind}_{suffix}" for kind in ("order", "sale", "sales", "invoice", "transaction", "purchase") for suffix in ("timestamp", "datetime", "time")), "date", "created_at",
     ),
     "order_id": (
         "order_id", "order_number", "invoice_id", "invoice_number", "transaction_id",
         "transaction_number", "bill_no", "bill_number", "receipt_number",
     ),
     "customer": (
-        "customer_id", "customer_name", "customer", "client_id", "client", "client_name",
+        "customer_id", "customer_name", "customer", "client_id", "client_code", "customer_code", "client", "client_name",
         "buyer", "buyer_name", "account", "account_name",
     ),
     "product": (
@@ -36,19 +36,20 @@ SEMANTIC_ALIASES: dict[str, tuple[str, ...]] = {
         "description",
     ),
     "category": ("product_category", "category", "product_group", "department", "segment"),
-    "region": ("sales_region", "region", "territory", "zone", "state", "city", "country"),
+    "region": ("sales_region", "region", "sales_zone", "territory", "zone", "state", "city", "country"),
     "quantity": ("quantity", "qty", "units_sold", "units", "volume", "item_quantity"),
     "unit_price": ("unit_price", "price_per_unit", "unit_selling_price", "selling_price", "sale_price", "selling_rate", "price", "rate", "unit_rate"),
     "discount": ("discount_amount", "discount_value", "discounts_amount", "discount", "discounts"),
+    "discount_pct": ("discount_pct", "discount_percent", "discount_percentage", "promo_discount_pct"),
     "gross_revenue": ("gross_revenue", "gross_rev", "gross_sales", "gross_amount", "sales_before_discount", "pre_discount_sales"),
     "revenue": (
-        "net_revenue", "net_rev", "net_sales", "net_sales_amount", "sales_amount", "sale_amount", "revenue", "sales",
+        "net_revenue", "net_total", "net_amount", "net_rev", "net_sales", "net_sales_amount", "sales_amount", "sale_amount", "revenue", "sales",
         "line_total", "total_amount", "grand_total", "amount", "subtotal", "total",
         "total_sales", "total_price", "invoice_total", "order_total", "order_amount", "item_total", "line_amount",
     ),
-    "cost": ("cost_amount", "total_cost", "cogs_amount", "cost_of_goods_sold", "cost_of_goods_sold_amount", "cogs", "cost", "unit_cost", "cost_per_unit", "per_unit_cost", "purchase_price", "unit_purchase_price"),
+    "cost": ("cost_amount", "total_cost", "cogs_amount", "cost_of_goods_sold", "cost_of_goods_sold_amount", "cogs", "cost", "unit_cost", "cost_per_unit", "cogs_per_unit", "per_unit_cost", "purchase_price", "unit_purchase_price"),
     "profit": ("profit_amount", "gross_profit", "net_profit", "profit", "margin_amount"),
-    "status": ("order_status", "sales_status", "payment_status", "status"),
+    "status": ("order_status", "order_state", "transaction_status", "sales_status", "payment_status", "status"),
     "currency": ("currency_code", "currency", "currency_symbol", "curr", "curr_code", "cur", "currency_name"),
 }
 
@@ -89,7 +90,7 @@ def is_supported_sales_file(path: Path) -> bool:
     return path.is_file() and path.suffix.lower() in SUPPORTED_SALES_EXTENSIONS
 
 
-def load_flexible_sales_files(paths: Iterable[Path]) -> FlexibleSalesImport:
+def load_flexible_sales_files(paths: Iterable[Path], *, overrides: Mapping[str, str] | None = None) -> FlexibleSalesImport:
     """Read CSV/TSV/JSON/JSONL/XLSX exports and infer a conservative sales map.
 
     Values remain parameterized Python values; no source text is ever used as
@@ -128,7 +129,15 @@ def load_flexible_sales_files(paths: Iterable[Path]) -> FlexibleSalesImport:
 
     columns = _ordered_columns(row for _, _, row in source_rows)
     semantic_mapping, mapping_warnings = _infer_semantic_mapping(columns)
-    warnings.extend(mapping_warnings)
+    overrides = overrides or {}
+    for role, header in overrides.items():
+        if role not in {"sales_date", "order_id", "revenue", "currency", "status", "quantity", "unit_price"} or not isinstance(header, str):
+            raise SalesImportError("Choose a supported sales field and a column header.")
+        column = _normalise_identifier(header)
+        if column not in columns:
+            raise SalesImportError(f"The selected {role} column was not found. Check the header spelling.")
+        semantic_mapping[role] = column
+    warnings.extend(note for note in mapping_warnings if not any(note.startswith(f"Mapped {role!r} ") for role in overrides))
     _validate_sales_signals(semantic_mapping, columns)
 
     column_types = _infer_column_types([row for _, _, row in source_rows], columns)
@@ -148,6 +157,7 @@ def load_flexible_sales_files(paths: Iterable[Path]) -> FlexibleSalesImport:
             source_row=row_number,
             mapping=semantic_mapping,
             mapped_columns=mapped_columns,
+            explicit=overrides,
         )
         amount_column = next((key for key in (semantic_mapping.get("revenue"), *SEMANTIC_ALIASES["revenue"])
                               if key and not _is_blank(row.get(key))), None)
@@ -169,8 +179,14 @@ def load_flexible_sales_files(paths: Iterable[Path]) -> FlexibleSalesImport:
         warnings.append(
             f"{rows_without_measure:,} row(s) have no usable revenue value; they remain explorable but are excluded from revenue totals."
         )
+    if "currency" not in semantic_mapping:
+        warnings.append("Currency comes from amount symbols where available. Unlabelled amounts are grouped under UNKNOWN.")
+    if "status" not in semantic_mapping:
+        warnings.append("No order status was detected. All rows are treated as completed.")
     if "sales_date" not in semantic_mapping:
         warnings.append("No sales date was detected, so time-series questions may not be answerable.")
+    elif missing_dates := sum(row["sales_date"] is None for row in canonical_rows):
+        warnings.append(f"{missing_dates:,} rows have missing or unreadable sales dates and will be absent from the trend.")
     if "order_id" not in semantic_mapping:
         warnings.append("No order or invoice ID was detected; order counts are unavailable.")
 
@@ -292,7 +308,8 @@ def _read_xlsx(path: Path) -> list[dict[str, Any]]:
 
 
 def _normalise_identifier(value: Any) -> str:
-    text = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode("ascii").lower()
+    text = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode("ascii")
+    text = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", text).lower()
     text = _IDENTIFIER_PATTERN.sub("_", text).strip("_")
     if not text:
         text = "column"
@@ -381,8 +398,7 @@ def _infer_column_types(rows: list[dict[str, Any]], columns: list[str]) -> dict[
         if not values:
             types[column] = "VARCHAR"
             continue
-        parsed_dates = [_parse_date(value) for value in values]
-        if sum(value is not None for value in parsed_dates) / len(values) == 1:
+        if all(_parse_date(value) is not None for value in values):
             types[column] = "DATE"
             continue
         parsed_numbers = [_parse_number(value) for value in values]
@@ -417,6 +433,7 @@ def _canonical_row(
     source_row: int,
     mapping: Mapping[str, str],
     mapped_columns: set[str],
+    explicit: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     def mapped_column(field: str) -> str | None:
         """Find the first populated source column for a semantic field.
@@ -430,6 +447,8 @@ def _canonical_row(
 
         candidates: list[str] = []
         primary = mapping.get(field)
+        if explicit and field in explicit:
+            return primary
         if primary:
             candidates.append(primary)
         candidates.extend(alias for alias in SEMANTIC_ALIASES[field] if alias not in candidates)
@@ -459,15 +478,19 @@ def _canonical_row(
     gross_revenue = number("gross_revenue")
     if gross_revenue is None and quantity is not None and unit_price is not None:
         gross_revenue = max(quantity * unit_price, 0.0)
+    raw_pct = mapped_value("discount_pct")
+    if mapped_column("discount") is None and raw_pct is not None and gross_revenue is not None:
+        pct = _parse_number(str(raw_pct).strip().removesuffix("%"))
+        discount = gross_revenue * float(pct) / 100 if pct is not None and 0 <= pct <= 100 else None
     revenue = number("revenue")
-    if revenue is None and gross_revenue is not None:
+    if revenue is None and gross_revenue is not None and discount is not None and mapped_column("revenue") is None:
         revenue = max(gross_revenue - discount, 0.0)
     if gross_revenue is None and revenue is not None:
-        gross_revenue = revenue + discount
+        gross_revenue = revenue + discount if discount is not None else None
 
     raw_cost = number("cost")
     cost_column = mapped_column("cost")
-    unit_cost_columns = {"unit_cost", "cost_per_unit", "per_unit_cost", "purchase_price", "unit_purchase_price"}
+    unit_cost_columns = {"unit_cost", "cost_per_unit", "cogs_per_unit", "per_unit_cost", "purchase_price", "unit_purchase_price"}
     if raw_cost is not None and cost_column in unit_cost_columns:
         cost = raw_cost * quantity if quantity is not None else None
     else:
@@ -477,14 +500,14 @@ def _canonical_row(
         profit = revenue - cost
 
     currency_val = text("currency")
-    if not currency_val:
+    if not currency_val and not (explicit and "currency" in explicit):
         for field in ("revenue", "gross_revenue", "unit_price"):
             raw_field_val = mapped_value(field)
             detected = _detect_currency_symbol(str(raw_field_val or ""))
             if detected:
                 currency_val = detected
                 break
-    else:
+    elif currency_val:
         norm_sym = _detect_currency_symbol(currency_val)
         if norm_sym:
             currency_val = norm_sym
@@ -506,7 +529,7 @@ def _canonical_row(
         "region": text("region") or "Unspecified",
         "quantity": quantity,
         "unit_price": unit_price,
-        "discount": discount if "discount" in mapping else None,
+        "discount": discount if "discount" in mapping or "discount_pct" in mapping else None,
         "gross_revenue": gross_revenue,
         "revenue": revenue,
         "net_revenue": revenue,

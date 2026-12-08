@@ -8,6 +8,8 @@ from dataclasses import dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 
+from dataflow_ai.utils import resolved_storage_path
+
 if sys.version_info >= (3, 11):
     import tomllib
 else:
@@ -210,14 +212,7 @@ class Settings:
         return scoped
 
     def with_data_root(self, root: Path) -> Settings:
-        if os.name == "nt":
-            absolute = root.resolve()
-            windows_path = absolute.as_posix()
-            if not windows_path.startswith("//?/"):
-                if windows_path.startswith("//"):
-                    root = Path("//?/UNC/" + windows_path[2:])
-                else:
-                    root = Path("//?/" + windows_path)
+        root = resolved_storage_path(root)
         return replace(
             self,
             data_dir=root,
