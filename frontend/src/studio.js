@@ -8,7 +8,6 @@ import { overview } from './views/overview.js';
 import { showPrivacy } from './views/settings.js';
 import { sqlWorkspace } from './views/sql.js';
 
-// Existing standalone consumers also import the presentation helpers from this entry.
 export { table } from './ui.js';
 export { donut, line, trendSummary } from './charts.js';
 

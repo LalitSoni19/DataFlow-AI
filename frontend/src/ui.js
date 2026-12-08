@@ -49,7 +49,6 @@ export function csv(rows) {
     .join('\r\n');
 }
 
-// Each view owns its DOM nodes. Replacing the view also releases its listeners.
 export function controls(root, notify) {
   const $ = (selector) => root.querySelector(selector);
   const on = (element, event, listener) => element.addEventListener(event, listener);

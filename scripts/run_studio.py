@@ -16,7 +16,7 @@ from dataflow_ai.settings import Settings
 
 
 def local_app(directory: Path, *, ai_settings: Settings | None = None):
-    # Supply a fresh root before importing the API module's default app.
+    # The API builds its default app at import time.
     os.environ["DATAFLOW_PROJECT_ROOT"] = str(directory)
     from dataflow_ai.api.main import create_app
     from dataflow_ai.api.routes.auth import get_current_user, UserSession
@@ -74,7 +74,7 @@ def local_app(directory: Path, *, ai_settings: Settings | None = None):
 
     @app.get("/studio/", include_in_schema=False)
     def dashboard():
-        # Relative JS and CSS imports inherit the same revision directory.
+        # Changing a nested import must also invalidate the entry module.
         digest = sha256()
         for path in sorted((frontend / "src").rglob("*")):
             if path.is_file() and path.suffix in {".js", ".css"}:

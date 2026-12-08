@@ -18,25 +18,30 @@ export async function showPrivacy(page, api, notify) {
       ),
     );
 
-    for (const erase of [false, true])
-      bind(erase ? 'privacy-erase' : 'privacy-status', async () => {
-        const customer = $('#customer-id').value.trim();
-        if (!customer) throw Error('Enter a customer ID.');
-        if (erase && !$('#authorize').checked)
-          throw Error('Confirm authorization before anonymizing.');
-        const reply = await api(
-          '/api/privacy/customers/' +
-            encodeURIComponent(customer) +
-            (erase ? '/delete' : '/status'),
-          erase ? { method: 'POST' } : {},
-        );
-        if (!page.isConnected) return;
-        $('#privacy-result').textContent =
-          erase || reply.is_anonymized
-            ? 'Customer anonymized.'
-            : 'Customer has active personal data.';
-        $('#authorize').checked = false;
-      });
+    function customerPath() {
+      const id = $('#customer-id').value.trim();
+      if (!id) throw Error('Enter a customer ID.');
+      return '/api/privacy/customers/' + encodeURIComponent(id);
+    }
+
+    function showStatus(anonymized) {
+      if (!page.isConnected) return;
+      $('#privacy-result').textContent = anonymized
+        ? 'Customer anonymized.'
+        : 'Customer has active personal data.';
+      $('#authorize').checked = false;
+    }
+
+    bind('privacy-status', async () => {
+      const status = await api(customerPath() + '/status');
+      showStatus(status.is_anonymized);
+    });
+    bind('privacy-erase', async () => {
+      const path = customerPath();
+      if (!$('#authorize').checked) throw Error('Confirm authorization before anonymizing.');
+      await api(path + '/delete', { method: 'POST' });
+      showStatus(true);
+    });
   } catch (e) {
     if (page.isConnected) notify(e.message);
   }
